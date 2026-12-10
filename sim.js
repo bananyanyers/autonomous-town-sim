@@ -20,13 +20,17 @@ const CLANS = [
   { fam: 'Villaroyo', party: 'UNA', greed: 0.8 }, { fam: 'Tongco', party: 'UNA', greed: 0.7 }
 ];
 const FIRST = ['Bong','Jun-Jun','Toto','Baby','Chito','Lito','Nene','Ditas','Marites','Popoy','Boyet','Dodong','Inday','Mylene','Rodel','Jojo','Cora','Tessie','Ramil','Weng','Nonoy','Pinky','Gelo','Bambi','Tonyo','Lorna','Edgar','Susan','Rey','Liza','Migs','Carmela','Ruben','Joy','Arnel','Rosalie','Dante','Grace','Paolo','Bea'];
-const SUR = ['Santos','Reyes','Cruz','Bautista','Ocampo','Mendoza','Torres','Flores','Ramos','Villanueva','Castillo','Rivera','Navarro','Salazar','Pascual','Domingo','Manalo','Soriano','Lualhati','Magsino','Panganiban','Dimaculangan','Macalintal','Umali','Katigbak','Malabanan','Comia','Medina','Aguilar','Valdez'];
+const SUR = ['Santos','Reyes','Cruz','Bautista','Ocampo','Mendoza','Torres','Flores','Ramos','Valenzuela','Castillo','Rivera','Navarro','Salazar','Pascual','Domingo','Malonzo','Sarmiento','Lualhati','Magsino','Panganiban','Dimaculangan','Macalintal','Umali','Katigbak','Malabanan','Comia','Medina','Aguilar','Valdez'];
 const FIRMS = ['Golden Dike Builders','Triple Sigaw Construction','JRC Bakal Corp.','Sta. Teresita Development','Pippin Megaworks','Bagyong Ready Builders'];
 const FAKE_NAMES = ['Juan Turon','Maria Polvoron','Pedro Banana-Q','Lucia Kropek','Ramon Chicharon','Divina Piaya','Kiko Taho','Nena Bibingka','Celso Kikiam','Rosa Yema','Dindo Fishball','Amor Puto-Bumbong','Benny Barquillos','Carla Otap'];
 const NGOS = ['Pippin Kalinga Foundation','Sagip Magsasaka Inc.','Bayanihan Para sa Lahat NGO','Tulong Agad Livelihood Assn.','Ginintuang Puso Cooperative'];
 
 /* Sources: patterns the town's schemes are drawn from (all verified in research). */
 const SOURCES = {
+  incvote: { t: 'Iglesia ni Cristo and bloc voting in Philippine elections', u: 'https://en.wikipedia.org/wiki/Iglesia_ni_Cristo_and_Philippine_elections' },
+  socorro: { t: 'Philippines "doomsday cult" accused of child abuse, forced marriage (Al Jazeera, 2023)', u: 'https://www.aljazeera.com/news/2023/9/19/philippines-doomsday-cult-accused-of-child-sex-abuse' },
+  kojc: { t: 'Police siege and surrender at a Davao megachurch compound (2024)', u: 'https://en.wikipedia.org/wiki/Arrest_of_Apollo_Quiboloy' },
+  faithbias: { t: 'PIDS: the bias against Muslims, a creeping perception (hiring and renting)', u: 'https://pids.gov.ph/details/development-research-news/the-bias-against-muslims-a-creeping-perception' },
   flood: { t: '2025 flood-control projects scandal (ghost projects, 10–25% kickbacks)', u: 'https://en.wikipedia.org/wiki/Flood_control_projects_scandal_in_the_Philippines' },
   discaya: { t: 'Contractors name lawmakers in kickback scheme (Sept 2025)', u: 'https://newsinfo.inquirer.net/2106503/discayas-name-solons-in-flood-control-mess' },
   pdaf: { t: 'Pork barrel (PDAF) scam via bogus NGOs', u: 'https://en.wikipedia.org/wiki/Pork_barrel_scam' },
@@ -467,6 +471,7 @@ function voteBuying(S) {
     let reach = Math.floor(spend / 0.15);
     for (let k = 0; k < reach && k < 200; k++) { const c = pick(S, S.cit); if (!c.bought || ch(S, 0.5)) c.bought = p.id; }
   }
+  faithEndorse(S);
   const inc = byRole(S, 'mayor');
   if (inc && bloc(inc) === 'trapo') { const ay = 20 + R(S) * 20; S.treasury -= ay; for (const c of S.cit) if (c.cls < 2 && ch(S, 0.5)) c.ayuda = inc.clan || inc.id; news(S, 'ELECTION', 2, `${peso(ay)} in "ayuda" handed out in envelopes printed with ${pname(inc)}'s face`, `Town relief funds were distributed by barangay coordinators wearing campaign shirts. Recipients were asked to show their voter IDs.`, { loc: locOf(S.civic.plaza), src: 'votebuy' }); }
   if (buyers) news(S, 'ELECTION', 3, `Poll watchers: vote buying "endemic" — up to ${peso(total)} changed hands`, `Pippin Poll Watch volunteers documented envelopes of ₱1,000 to ₱3,000 distributed house to house in Ilog and Bukid, and e-wallet transfers to first-time voters.`, { loc: DCENTER[4], src: 'votebuy' });
@@ -477,6 +482,7 @@ function score(S, c, p) {
     + (c.bought === p.id ? 0.35 + c.buy * 1.3 : 0) + (c.ayuda && (c.ayuda === p.clan || c.ayuda === p.id) ? 0.35 * (1 - c.aware) : 0)
     - c.aware * (0.4 + c.mem * 0.9 + c.anger * 0.6) * scand
     + (p.reform ? c.anger * c.aware * 0.9 + (1 - c.trust) * 0.45 + (S.uprisingDay > S.day - 900 ? 0.35 : 0) - 0.42 : 0)
+    + (c.faith >= 0 && S.faiths[c.faith] && S.faiths[c.faith].endorse === p.id ? 0.9 * S.faiths[c.faith].zeal : 0)
     + (p.celeb ? 0.4 * (1 - c.aware) : 0) + (p.mystery ? 0.3 * (1 - c.aware) + (c.bought === p.id ? 0.4 : 0) : 0);
   return u - Math.log(-Math.log(R(S) + 1e-9)) * 0.45;
 }
@@ -571,6 +577,7 @@ const COUNTER = [
   { n: 'unlimited budget "realignment" powers for the mayor', f: S => S.impunity = cl(S.impunity + 0.05) }
 ];
 function legislate(S) {
+  faithLaw(S);
   const ctl = councilControl(S), m = byRole(S, 'mayor');
   if (ctl === 'reform' && S.ec.levy > 0.05 && ch(S, 0.4)) { S.ec.levy = cl(S.ec.levy - 0.02); S.ec.evasion = cl(S.ec.evasion - 0.08); news(S, 'ECONOMY', 3, `Council cuts sales levy, goes after tax evasion in Burol`, `The measure lowers taxes on basic goods and orders an audit of the town's 40 largest landowners, many of whom have not paid property tax in a decade.`, { loc: DCENTER[0], src: 'x_train-levy' }); return; }
   if (ctl === 'reform' || (m && bloc(m) === 'reform' && ch(S, 0.4))) { const r = pick(S, REFORMS); r.f(S); S.impunity = cl(S.impunity - 0.04); news(S, 'COUNCIL', 3, `Council passes ${r.n}`, `The measure passed over objections from family-backed councilors. Transparency groups called it "a first step, not a finish line."`, { loc: locOf(S.civic.hall) }); }
@@ -657,15 +664,148 @@ function newborn(S, par) {
   const c = { id: S.nid++, first: pick(S, FIRST), fam: par.fam, age: 0, gen: par.gen + 1, parent: par.id, pname: par.first + ' ' + par.fam, d: par.d,
     cls: ch(S, 0.8) ? par.cls : cl(par.cls + (S.services > 0.6 ? 1 : -1), 0, 2), anger: par.anger * 0.5, trust: par.trust, mem: par.mem * 0.6,
     aware: cl(par.aware * 0.5 + S.ec.edu * 0.4 + R(S) * 0.15), buy: cl(par.buy * 0.7 + R(S) * 0.2), th: cl(0.45 + R(S) * 0.5),
-    act: par.act && ch(S, 0.5), loyal: par.loyal && ch(S, 0.7) ? par.loyal : null, grudge: par.grudge, bought: null, home: -1, job: null, eff: cl(par.eff * 0.7 + 0.15) };
+    act: par.act && ch(S, 0.5), loyal: par.loyal && ch(S, 0.7) ? par.loyal : null, grudge: par.grudge, bought: null, home: -1, job: null, eff: cl(par.eff * 0.7 + 0.15), faith: par.faith != null ? par.faith : -1 };
   S.cit.push(c); S.births++; return c;
+}
+/* ---------- Faith: churches, sects, cults and the friction between them ----------
+   Every faith here is fictional. Patterns drawn from public reporting: bloc voting by a disciplined
+   church, a "messiah" cult exposed for abusing children, a megachurch compound besieged by police,
+   and everyday bias against a religious minority in hiring and renting. */
+const FAITH_COL = ['#f2e3a4', '#3d6fb0', '#2fa37a', '#8e44ad', '#c0392b', '#e8772e', '#16a085', '#7f8c8d', '#d35400', '#2c3e50', '#b03a6a', '#6d4c41'];
+const FNAMES = ['Living Water', 'Second Harvest', 'Narrow Gate', 'Morning Bell', 'Seven Lamps', 'Open Plaza', 'True Rosary', 'Golden Rice', 'Quiet River', 'Burning Reed', 'Last Lantern', 'New Covenant', 'Mountain Spring', 'Rising Tide'];
+const FKIND = { church: 'church', sect: 'breakaway church', cult: 'cult', move: 'reform movement' };
+function initFaiths(S) {
+  S.faiths = []; S.heat = {}; S.fbias = {}; S.flaw = 0;
+  const mk = (o) => { const f = Object.assign({ id: S.faiths.length, st: 'ok', born: S.day, zeal: 0.5, tol: 0.5, bloc: false, endorse: null, wealth: 10, leader: null, abuse: 0, exposed: false, prophecy: null, col: FAITH_COL[S.faiths.length % FAITH_COL.length], hq: -1 }, o); S.faiths.push(f); return f; };
+  const holy = mk({ name: 'Holy River Parish', kind: 'church', zeal: 0.45, tol: 0.55, hq: S.civic.church, wealth: 80 });
+  const ilog = mk({ name: 'Brethren of the Ilog', kind: 'church', zeal: 0.8, tol: 0.35, bloc: true, wealth: 40 });
+  const bukid = mk({ name: 'Way of the Bukid Light', kind: 'church', zeal: 0.5, tol: 0.75, wealth: 8 });
+  for (const f of [ilog, bukid]) { const lot = emptyLot(S, f === ilog ? 1 : 3); if (lot >= 0) { f.hq = lot; S.b[lot] = { k: f === ilog ? 'temple' : 'chapel', faith: f.id, w: 1, d: 1, st: 'ok' }; } }
+  for (const c of S.cit) { const h = hsh(c.id, 77); c.faith = c.d === 3 && h < 0.35 ? bukid.id : h < 0.05 ? -1 : h < 0.15 ? ilog.id : h < 0.19 ? bukid.id : holy.id; }
+  S.mapVer++;
+}
+const members = (S, f) => S.cit.filter(c => c.faith === f.id);
+const liveFaiths = S => S.faiths.filter(f => f.st !== 'gone');
+function pickFaith(S, poor) {
+  const L = liveFaiths(S); if (!L.length || ch(S, 0.08)) return -1;
+  const w = L.map(f => Math.pow(members(S, f).length + 1, 0.8) * (0.5 + f.zeal) * (poor && f.kind === 'cult' ? 2 : 1));
+  let r = R(S) * w.reduce((a, b) => a + b, 0); for (let i = 0; i < L.length; i++) { r -= w[i]; if (r <= 0) return L[i].id; } return L[0].id;
+}
+function faithName(S, kind, lead) {
+  if (kind === 'cult') return `${pick(S, ['Kingdom', 'Holy Ark', 'Divine Mission', 'Celestial Order', 'Last Light'])} of ${pick(S, ['Señor', 'Maestro', 'Ina', 'Apo', 'Kuya'])} ${lead.first}`;
+  for (let k = 0; k < 20; k++) { const w = pick(S, FNAMES); if (!S.faiths.some(f => f.name.endsWith(w))) return `${pick(S, ['Church', 'Assembly', 'Fellowship', 'Congregation', 'Brotherhood'])} of the ${w}`; }
+  return `Fellowship No. ${S.faiths.length}`;
+}
+function foundFaith(S) {
+  const E = S.ec, ang = avg(S.cit, 'anger'), L = liveFaiths(S);
+  const r = R(S), kind = r < 0.25 + E.hunger * 0.6 ? 'cult' : ang > 0.4 && r < 0.6 ? 'move' : 'sect';
+  const pool = S.cit.filter(c => c.age >= 26 && c.age <= 62 && !c.away && !c.prophet && (kind === 'cult' ? c.aware < 0.55 : kind === 'move' ? c.aware > 0.55 : true));
+  if (!pool.length) return; const lead = pick(S, pool);
+  const parent = lead.faith >= 0 ? S.faiths[lead.faith] : null;
+  const f = { id: S.faiths.length, name: faithName(S, kind, lead), kind, st: 'ok', born: S.day, leader: lead.id, founder: lead.first + ' ' + lead.fam, parent: parent ? parent.id : null,
+    zeal: kind === 'cult' ? 0.9 : kind === 'move' ? 0.55 : 0.6 + R(S) * 0.25, tol: kind === 'cult' ? 0.15 + R(S) * 0.15 : kind === 'move' ? 0.8 + R(S) * 0.15 : 0.25 + R(S) * 0.5,
+    bloc: kind === 'cult' || ch(S, 0.3), endorse: null, wealth: 2, abuse: 0, exposed: false, prophecy: kind === 'cult' && ch(S, 0.6) ? S.day + ri(S, 400, 1400) : null, col: FAITH_COL[S.faiths.length % FAITH_COL.length], hq: -1 };
+  S.faiths.push(f); lead.prophet = f.id; lead.faith = f.id;
+  const d = kind === 'cult' ? pick(S, [3, 4]) : lead.d, lot = emptyLot(S, d);
+  if (lot >= 0) { f.hq = lot; S.b[lot] = { k: kind === 'cult' ? 'compound' : 'chapel', faith: f.id, w: 1, d: 1, st: 'ok' }; S.mapVer++; }
+  const cand = S.cit.filter(c => c !== lead && !c.away && (kind === 'cult' ? c.cls === 0 && c.aware < 0.5 : kind === 'move' ? c.act || c.eff > 0.6 : parent && c.faith === parent.id && c.trust < 0.45));
+  const n = Math.min(cand.length, ri(S, 3, kind === 'sect' ? 14 : 8)); for (let k = 0; k < n; k++) cand[(k * 7919 + S.day) % cand.length].faith = f.id;
+  const where = f.hq >= 0 ? locOf(f.hq) : DCENTER[lead.d];
+  if (kind === 'cult') news(S, 'FAITH', 3, `"I was chosen": ${lead.first} ${lead.fam}, ${lead.age}, founds the ${f.name} in ${DISTRICTS[d]}`, `Followers sold their carabaos and moved into a fenced compound. The new leader, once a ${pick(S, ['tricycle driver', 'faith healer', 'barangay tanod', 'coconut farmer'])}, claims the power to calm typhoons.${f.prophecy ? ` A date has been named for the end of the world: ${fmt(f.prophecy)}.` : ''}`, { loc: where, src: 'socorro' });
+  else if (kind === 'move') news(S, 'FAITH', 2, `${f.name} forms among plaza activists`, `Founded by ${f.founder}, the fellowship holds services on the steps of the town hall and runs a soup kitchen in Ilog. "Faith without justice is just a choir," its first sermon said.`, { loc: where });
+  else news(S, 'FAITH', 2, `Schism: ${f.founder} leads ${n} families out of the ${parent ? parent.name : 'old church'} to found the ${f.name}`, `The split followed a dispute over ${pick(S, ['tithes and who spends them', 'a pastor seen campaigning for the mayor', 'the new building fund', 'who may preach'])}. Both sides claim the true teaching.`, { loc: where });
+}
+function faithMonth(S) {
+  const E = S.ec, L = liveFaiths(S);
+  if (L.length < 9 && ch(S, 0.01 * (0.5 + E.hunger * 1.5 + avg(S.cit, 'anger') + (S.flood > 0.3 ? 0.5 : 0)))) foundFaith(S);
+  // conversion and drift
+  for (const c of S.cit) {
+    if (c.away || c.age < 15) continue;
+    const pr = 0.003 * (1 + E.hunger * 2 + (c.flooded ? 1 : 0));
+    if (ch(S, pr)) { const nf = pickFaith(S, c.cls === 0); if (nf !== c.faith && !c.prophet) c.faith = nf; }
+  }
+  for (const f of L) {
+    const m = members(S, f), n = m.length;
+    if (f.kind !== 'church' && n < 4) { f.st = 'gone'; if (f.hq >= 0 && S.b[f.hq]) S.b[f.hq].st = 'ruin'; S.mapVer++; news(S, 'FAITH', 1, `The ${f.name} closes its doors`, `The last families have drifted back to the old churches. The building's paint is already peeling.`, { loc: f.hq >= 0 ? locOf(f.hq) : null }); continue; }
+    f.wealth += n * 0.015 * f.zeal * (f.kind === 'cult' ? 2 : 1);
+    if (f.kind !== 'church') { f.zeal = cl(f.zeal - 0.004); for (const c of m) if (!c.prophet && ch(S, 0.012 * (1 - f.zeal))) c.faith = c.parent != null && ch(S, 0.5) ? -1 : 0; } // first fervor fades; many drift back to the parish
+    const lead = f.leader != null ? S.cit.find(c => c.id === f.leader) : null;
+    if (f.leader != null && !lead) { // leader died or was taken away
+      if (f.kind === 'cult' && ch(S, 0.5)) { f.st = 'gone'; for (const c of m) c.faith = -1; if (f.hq >= 0 && S.b[f.hq]) S.b[f.hq].st = 'ruin'; S.mapVer++; news(S, 'FAITH', 3, `Without its prophet, the ${f.name} dissolves`, `Former followers walked out of the compound gates for the first time in years. Social workers are helping families find relatives.`, { loc: f.hq >= 0 ? locOf(f.hq) : null }); continue; }
+      const heir = m.find(c => c.age > 22 && c.parent === f.leader) || m.find(c => c.age > 25); f.leader = heir ? heir.id : null; if (heir) { heir.prophet = f.id; news(S, 'FAITH', 2, `${heir.first} ${heir.fam} takes over the ${f.name}`, `${heir.parent === f.leader ? 'The founder\'s child' : 'A senior member'} was installed in a ceremony closed to outsiders.`, { loc: f.hq >= 0 ? locOf(f.hq) : null }); }
+    }
+    if (f.kind === 'cult') {
+      if (!f.exposed) { f.abuse = cl(f.abuse + 0.02); if (ch(S, 0.012 * f.abuse * (S.press + 0.2))) { f.exposed = true; f.probe = S.day + ri(S, 60, 240);
+        news(S, 'FAITH', 5, `Ex-members of the ${f.name} describe forced labor and child marriages inside the compound`, `Three former followers told the Herald that children as young as 12 were married off and that members who left were threatened. ${lead ? lead.first + ' ' + lead.fam : 'The leader'} calls the stories "persecution." Many of the claims are still unproven.`, { loc: f.hq >= 0 ? locOf(f.hq) : null, src: 'socorro' }); for (const c of S.cit) if (c.faith !== f.id) c.anger = cl(c.anger + 0.02); } }
+      else if (f.probe && S.day >= f.probe) { f.probe = null; const prot = f.endorse != null && inOffice(S).some(p => p.id === f.endorse);
+        if (prot && ch(S, 0.4 + S.impunity * 0.4)) { news(S, 'FAITH', 4, `Probe into the ${f.name} stalls; council ally calls it "religious persecution"`, `The case has been "referred for further study." The sect delivered its votes to ${pname(pol(S, f.endorse))} in the last election.`, { loc: locOf(S.civic.hall), src: 'incvote' }); S.impunity = cl(S.impunity + 0.03); f.exposed = false; f.abuse *= 0.6; }
+        else { const r = R(S);
+          news(S, 'FAITH', 5, `Police surround the ${f.name} compound; followers form a human barricade`, `Officers served a warrant on ${lead ? lead.first + ' ' + lead.fam : 'the sect leader'} for child abuse and trafficking. Members linked arms at the gate and sang for hours.`, { loc: f.hq >= 0 ? locOf(f.hq) : null, src: 'kojc' });
+          if (f.hq >= 0 && S.b[f.hq]) S.b[f.hq].st = 'raided'; S.mapVer++;
+          if (lead && r < 0.55) { S.cit.splice(S.cit.indexOf(lead), 1); news(S, 'FAITH', 4, `${lead.first} ${lead.fam} surrenders after a 16-day standoff`, `The sect leader walked out under a 24-hour ultimatum and was flown to the provincial jail. Followers wept at the gate.`, { loc: f.hq >= 0 ? locOf(f.hq) : null, src: 'kojc' }); }
+          else if (lead && r < 0.8) { S.cit.splice(S.cit.indexOf(lead), 1); news(S, 'FAITH', 4, `${lead.first} ${lead.fam} slips out of the compound through a tunnel`, `Police found an underground passage behind the altar. The sect says its leader "is with God."`, { loc: f.hq >= 0 ? locOf(f.hq) : null }); }
+          else if (lead) { die(S, lead, 'raid'); news(S, 'FAITH', 5, `Sect leader ${lead.first} ${lead.fam} killed as raid turns violent`, `Police say shots were fired from the prayer hall. Followers call it a martyrdom; human-rights groups want an inquiry.`, { loc: f.hq >= 0 ? locOf(f.hq) : null }); }
+          f.zeal = cl(f.zeal - 0.2); } }
+      if (f.prophecy && S.day >= f.prophecy) { f.prophecy = null; const leave = m.filter(() => ch(S, 0.35)); for (const c of leave) c.faith = -1;
+        news(S, 'FAITH', 3, `The world did not end; ${leave.length * 100} followers leave the ${f.name}`, `Members who had sold their land waited on the compound roof all night. ${lead ? lead.first : 'The leader'} now says "the date was a test of faith."`, { loc: f.hq >= 0 ? locOf(f.hq) : null }); }
+    }
+    // tolerance drifts with the law, with how much hostility a faith gives and gets
+    let h = 0; for (const k in S.heat) if (k.split('-').includes(String(f.id))) h += S.heat[k];
+    f.tol = cl(f.tol + ((f.kind === 'cult' ? 0.2 : f.kind === 'move' ? 0.85 : 0.55) - 0.3 * h - 0.15 * S.flaw - f.tol) * 0.03);
+  }
+  // friction between faiths: bias in hiring, renting, schools; sermons, vandalism, rarely riots
+  const A = liveFaiths(S).map(f => ({ f, n: members(S, f).length })).filter(x => x.n >= 3);
+  for (const k in S.heat) S.heat[k] *= 0.96;
+  for (let i = 0; i < A.length; i++) for (let j = 0; j < A.length; j++) {
+    if (i === j) continue; const a = A[i], b = A[j]; if (a.n < b.n) continue; // the bigger group discriminates against the smaller
+    const tension = (1 - a.f.tol) * (0.4 + a.f.zeal) * Math.min(3, a.n / b.n) / 3 * (1 + 0.6 * S.flaw) * (S.flaw < 0 ? 0.6 : 1);
+    if (!ch(S, 0.05 * tension)) continue;
+    const key = a.f.id + '-' + b.f.id; S.heat[key] = cl((S.heat[key] || 0) + 0.12, 0, 2);
+    const vs = members(S, b.f).filter(c => c.age >= 16 && !c.away); if (!vs.length) continue; const v = pick(S, vs);
+    v.anger = cl(v.anger + 0.12); v.trust = cl(v.trust - 0.06); b.f.zeal = cl(b.f.zeal + 0.02);
+    const loc = DCENTER[v.d], kind = R(S);
+    if (S.heat[key] > 0.55 && ch(S, 0.1)) {
+      const pool = S.cit.filter(c => c.d === v.d && (c.faith === b.f.id || c.faith === a.f.id) && c.age > 16 && c.age < 60); const nd = Math.min(pool.length, ri(S, 1, 3));
+      for (let k = 0; k < nd; k++) die(S, pool[(k * 31 + S.day) % pool.length], 'riot');
+      if (b.f.hq >= 0 && S.b[b.f.hq]) { S.b[b.f.hq].st = 'ruin'; S.mapVer++; }
+      S.heat[key] = 0.4; for (const c of S.cit) c.anger = cl(c.anger + 0.03);
+      news(S, 'FAITH', 5, `${nd * 100 > 100 ? nd : 'One'} dead as ${a.f.name} and ${b.f.name} members clash in ${DISTRICTS[v.d]}`, `A procession route dispute turned into a street fight; ${b.f.hq >= 0 ? `the ${b.f.name} chapel was set on fire. ` : ''}Police arrived 40 minutes later. Both groups blame the other.`, { loc });
+    } else if (kind < 0.25) news(S, 'FAITH', 2, `${firm(S)} turns away ${v.first} ${v.fam} after interview; applicant says faith was the reason`, `${v.first}, a member of the ${b.f.name}, was told the company needs people "who fit our culture." Members say it is not the first time. A town survey found many residents would not hire or rent to the group.`, { loc, src: 'faithbias' });
+    else if (kind < 0.45) news(S, 'FAITH', 2, `Landlords in ${DISTRICTS[v.d]} refuse to rent to ${b.f.name} families`, `Rooms advertised as vacant became "taken" once applicants gave their names. A ${a.f.name} elder said residents "just prefer their own."`, { loc, src: 'faithbias' });
+    else if (kind < 0.6) news(S, 'SCHOOLS', 2, `${b.f.name} children bullied at school; parents pull them out`, `Classmates mocked the children's prayers and head coverings. The principal promised an anti-bullying seminar.`, { loc: locOf(S.civic.school) });
+    else if (kind < 0.8) news(S, 'FAITH', 2, `${a.f.name} preacher calls ${b.f.name} "deceivers" in sermon broadcast on local radio`, `Clips of the sermon spread on social media. ${b.f.name} members say their stalls in the market were boycotted the next day.`, { loc });
+    else { news(S, 'FAITH', 3, `${b.f.name} ${b.f.hq >= 0 ? 'chapel' : 'meeting house'} vandalized overnight`, `Slurs were spray-painted across the door and windows were broken. ${a.f.tol < 0.4 ? 'No one has been charged.' : `${a.f.name} leaders condemned the attack.`}`, { loc: b.f.hq >= 0 ? locOf(b.f.hq) : loc }); }
+  }
+  // interfaith dialogue cools things when a tolerant faith or reform council steps in
+  const hot = Object.keys(S.heat).filter(k => S.heat[k] > 0.5);
+  if (hot.length && ch(S, 0.04 * (1 + (councilControl(S) === 'reform' ? 1 : 0) + (S.flaw < 0 ? 1 : 0)))) {
+    const k = pick(S, hot), [ia, ib] = k.split('-').map(Number); S.heat[k] *= 0.5;
+    news(S, 'FAITH', 2, `Leaders of the ${S.faiths[ia].name} and the ${S.faiths[ib].name} share a meal at the plaza`, `The interfaith pledge was organized by ${councilControl(S) === 'reform' ? 'the council' : 'students from the school'}. "We pray to the same sky," one elder said.`, { loc: locOf(S.civic.plaza) });
+  }
+  // discrimination penalty per faith: used for jobs and anger
+  S.fbias = {}; for (const k in S.heat) { const b = k.split('-')[1]; S.fbias[b] = (S.fbias[b] || 0) + S.heat[k]; }
+}
+function faithEndorse(S) {
+  for (const f of liveFaiths(S)) {
+    if (!f.bloc || members(S, f).length < 4 || !S.cands.mayor.length) continue;
+    const cs = S.cands.mayor.map(id => pol(S, id)).filter(Boolean);
+    const best = cs.reduce((a, b) => (b.charisma + (bloc(b) === 'trapo' ? f.wealth * 0.004 + 0.2 : 0) + (f.kind === 'move' && b.reform ? 1 : 0)) > (a.charisma + (bloc(a) === 'trapo' ? f.wealth * 0.004 + 0.2 : 0) + (f.kind === 'move' && a.reform ? 1 : 0)) ? b : a);
+    f.endorse = best.id;
+    news(S, 'FAITH', 3, `The ${f.name} tells its members to vote as one: for ${pname(best)}`, `The endorsement was read at every service. ${bloc(best) === 'trapo' ? `Weeks earlier, the town approved a road to the ${f.kind === 'cult' ? 'compound' : 'church'}${f.kind === 'cult' ? ' and dropped a pending case' : ''}.` : 'The candidate thanked the faithful at a rally.'}`, { loc: f.hq >= 0 ? locOf(f.hq) : locOf(S.civic.church), src: 'incvote' });
+  }
+}
+function faithLaw(S) {
+  const ctl = councilControl(S), dom = liveFaiths(S).reduce((a, f) => members(S, f).length > members(S, a).length ? f : a, S.faiths[0]);
+  const heat = Object.values(S.heat).reduce((a, b) => a + b, 0);
+  if (ctl === 'reform' && S.flaw >= 0 && heat > 0.6 && ch(S, 0.5)) { S.flaw = -1; news(S, 'COUNCIL', 3, `Council passes anti-discrimination ordinance covering faith`, `Employers and landlords who turn people away over religion now face fines. The ${dom.name} called it "a solution looking for a problem."`, { loc: locOf(S.civic.hall), src: 'faithbias' }); }
+  else if (ctl !== 'reform' && S.flaw <= 0 && (dom.tol < 0.5 || S.impunity > 0.6) && ch(S, 0.2)) { S.flaw = 1; news(S, 'COUNCIL', 3, `"Morality ordinance" restricts street worship by smaller faiths`, `Only "established congregations" may now hold processions. Leaders of minority churches say they will hold services in their homes.`, { loc: locOf(S.civic.hall) }); }
 }
 const POPCAP = 1500;
 function houseCount(S) { let n = 0; for (let i = 0; i < N * N; i++) { const b = S.b[i]; if (b && b.k === 'house' && b.st === 'ok') n++; } return n; }
 function mkCit(S, d, age, o) {
   const cls = d === 0 ? 2 : d === 4 || d === 3 ? 0 : (ch(S, 0.5) ? 1 : 0);
   const c = Object.assign({ id: S.nid++, first: pick(S, FIRST), fam: pick(S, SUR), age, gen: 0, pname: null, grudge: null, job: null, d, cls, anger: 0.2, trust: 0.45, mem: 0,
-    aware: cl([0.25, 0.5, 0.75][cls] + (R(S) - 0.5) * 0.4), buy: cl([0.7, 0.35, 0.1][cls] + (R(S) - 0.5) * 0.3), th: cl(0.45 + R(S) * 0.5), act: false, loyal: null, bought: null, home: -1, eff: 0.5 }, o || {});
+    aware: cl([0.25, 0.5, 0.75][cls] + (R(S) - 0.5) * 0.4), buy: cl([0.7, 0.35, 0.1][cls] + (R(S) - 0.5) * 0.3), th: cl(0.45 + R(S) * 0.5), act: false, loyal: null, bought: null, home: -1, eff: 0.5, faith: S.faiths ? pickFaith(S, cls === 0) : -1 }, o || {});
   S.cit.push(c); return c;
 }
 /* Town growth: new homes follow population; when lots run out the town sprawls onto farmland. */
@@ -812,7 +952,7 @@ function econMonth(S) {
   E.unemp = cl((lf - jobs) / lf, 0.02, 0.6);
   // employment status is stable per person, reshuffled yearly
   const yr = Math.floor(S.day / YEAR);
-  for (const c of LF) c.emp = hsh(c.id, yr) > E.unemp;
+  for (const c of LF) c.emp = hsh(c.id, yr) > E.unemp * (1 + 0.8 * Math.min(1.5, (S.fbias && S.fbias[c.faith]) || 0) * (S.flaw < 0 ? 0.5 : 1));
   // overseas work: unemployed and skilled people leave, remit, return
   for (const c of S.cit) {
     if (c.away) { if (S.day >= c.awayUntil) { c.away = false; c.emp = false; } continue; }
@@ -935,6 +1075,7 @@ function step(S) {
   if (S.outbreak > 0) S.outbreak--; else if (ch(S, 0.00035)) { S.outbreak = 160; news(S, 'HEALTH', 4, `Outbreak declared: clinic overwhelmed by fever cases`, `The town declared a health emergency. Emergency procurement rules now allow purchases without public bidding.`, { loc: locOf(S.civic.clinic) }); for (const c2 of S.cit) c2.anger = cl(c2.anger + 0.04); }
   if (S.cartel > 0) S.cartel--;
   if (day % 30 === 0) econMonth(S);
+  if (day % 30 === 15) faithMonth(S);
   if (S.ec.outage > 0.3 && ch(S, 0.05)) S.ec.outDays = 3; else if (S.ec.outDays) S.ec.outDays--;
   for (const s of S.susp) if (s.until === day) { const p = pol(S, s.id); if (p && p.status === 'susp') { p.status = 'office'; news(S, 'TOWN', 2, `${pname(p)} returns to office after suspension`, `Supporters welcomed ${pname(p)} with a marching band.`, { loc: locOf(S.civic.hall) }); } }
   // officials scheme
@@ -961,7 +1102,7 @@ function step(S) {
   // citizens
   const svc = S.services, pr = S.prices;
   for (const ci of S.cit) {
-    const base = (1 - svc) * 0.24 + (pr - 1) * (ci.cls === 0 ? 0.55 : 0.28) + (ci.flooded ? 0.15 : 0) + ci.mem * 0.25 + (ci.emp === false ? 0.12 : 0) + (ci.cls === 0 ? S.ec.hunger * 0.25 : 0);
+    const base = (1 - svc) * 0.24 + (pr - 1) * (ci.cls === 0 ? 0.55 : 0.28) + (ci.flooded ? 0.15 : 0) + ci.mem * 0.25 + (ci.emp === false ? 0.12 : 0) + (ci.cls === 0 ? S.ec.hunger * 0.25 : 0) + (S.fbias && S.fbias[ci.faith] ? Math.min(0.15, S.fbias[ci.faith] * 0.08) : 0);
     ci.anger = cl(ci.anger + (base - ci.anger) * 0.012);
     ci.mem *= 0.9993; if (ci.flooded) ci.flooded--;
     ci.trust = cl(ci.trust + ((0.75 - ci.mem * 0.7 - ci.anger * 0.35) - ci.trust) * 0.004);
@@ -983,7 +1124,7 @@ function create(seed) {
     budget: 900, treasury: 900, leakYear: 0, stolen: 0, stolenTerm: 0, recovered: 0, healthFund: 120, services: 0.62, prices: 1, cartel: 0, outbreak: 0,
     impunity: 0.55, audit: 0.42, press: 0.55, ombud: 0.4, police: 0.7, flood: 0, storm: null, stormN: 0, term: 1, campaign: false, cands: null,
     protest: { share: 0, lvl: 0, days: 0 }, uprisingDay: -9999, uprisings: 0, flags: {}, murders: [], births: 0, deaths: 0, killed: 0 };
-  buildMap(S); mkCitizens(S); econInit(S);
+  buildMap(S); mkCitizens(S); econInit(S); initFaiths(S);
   const seatClan = (role, clan) => { const p = clanPol(S, clan); p.role = role; p.status = 'office'; p.terms = 1; if (role === 'mayor') p.mayorTerms = 1; return p; };
   seatClan('mayor', CLANS[0]); seatClan('vm', CLANS[1]);
   [CLANS[0], CLANS[2], CLANS[3], CLANS[1]].forEach(c => seatClan('coun', c));
@@ -1020,16 +1161,18 @@ function restore(txt) {
   if (!S.lrn) S.lrn = {}; if (S.migIn == null) { S.migIn = 0; S.migOut = 0; }
   for (const c of S.cit) if (c.eff == null) c.eff = 0.5;
   if (S.ec.tfr == null) S.ec.tfr = 2.6;
+  if (!S.faiths) initFaiths(S);
   if (!S.perHouse) S.perHouse = S.cit.length / Math.max(1, houseCount(S));
   return S;
 }
-const ENGINE = 4;
+const ENGINE = 5;
 function minds(S) {
   const X = polX(S, null), clans = Object.keys(S.lrn).filter(k => !k.startsWith('p') && S.lrn[k].net && S.lrn[k].n > 0).map(k => { const b = S.lrn[k], o = fwd(b.net, X).o, q = {}; SKEYS.forEach((sk, i) => q[sk] = o[i]); const ks = Object.keys(b.tried || {});
     const best = ks.length ? ks.reduce((x, y) => q[x] > q[y] ? x : y) : null, worst = ks.length > 1 ? ks.reduce((x, y) => q[x] < q[y] ? x : y) : null;
     return { clan: k, n: b.n, bold: b.bold, best: best && SCHEME_NAME[best], worst: worst && SCHEME_NAME[worst] }; });
   return { clans, street: cl(fwd(street(S), streetX(S)).o[0]), params: Object.values(S.lrn).filter(b => b.net).length * (12 * 10 + 10 + 10 * 14 + 14) + 55, belief: avg(S.cit, 'eff'), solo: Object.keys(S.lrn).filter(k => k.startsWith('p')).length };
 }
-const API = { minds, houseCount, snapshot, restore, ENGINE, SECT, ISSUES, N, TERM, YEAR, DAY_MIN, EPOCH, DISTRICTS, DCENTER, PARTIES, SOURCES, create, step, advance, gameNow, fmt, cal, peso, pname, ptitle, inOffice, byRole, indicators, nextElectionDay, bloc, idx, pol };
+function faithsView(S) { return { list: liveFaiths(S).map(f => ({ id: f.id, name: f.name, kind: FKIND[f.kind], n: members(S, f).length, tol: f.tol, zeal: f.zeal, col: f.col, bloc: f.bloc, leader: f.leader != null ? (S.cit.find(c => c.id === f.leader) || {}).first : null, exposed: f.exposed, born: f.born })).sort((a, b) => b.n - a.n), none: S.cit.filter(c => c.faith < 0).length, heat: Object.values(S.heat).reduce((a, b) => a + b, 0), law: S.flaw, total: S.faiths.length }; }
+const API = { faithsView, minds, houseCount, snapshot, restore, ENGINE, SECT, ISSUES, N, TERM, YEAR, DAY_MIN, EPOCH, DISTRICTS, DCENTER, PARTIES, SOURCES, create, step, advance, gameNow, fmt, cal, peso, pname, ptitle, inOffice, byRole, indicators, nextElectionDay, bloc, idx, pol };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.HP = API;
 })(this);

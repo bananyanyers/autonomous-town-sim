@@ -53,7 +53,7 @@ button{font:inherit;color:inherit}
 .n:focus-visible,.filters button:focus-visible,.more:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
 .k{font-size:13px;color:var(--mute);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .tag{font-weight:800;color:#fff;background:#555;padding:1px 6px;border-radius:3px;font-size:12px}
-.t-EXPOSÉ,.t-CRIME{background:var(--red)}.t-COURT,.t-INQUIRY{background:#6b3fa0}.t-PROTEST{background:#c0392b}.t-ELECTION{background:var(--blu)}.t-WEATHER{background:#1f7a8c}.t-OBITUARY{background:#222}.t-COUNCIL,.t-POLITICS{background:var(--org)}.t-ECONOMY,.t-MARKET{background:#0d7a5f}.t-ENVIRONMENT{background:#4d7c2a}.t-HEALTH,.t-SCHOOLS{background:#b0306a}
+.t-EXPOSÉ,.t-CRIME{background:var(--red)}.t-COURT,.t-INQUIRY{background:#6b3fa0}.t-PROTEST{background:#c0392b}.t-ELECTION{background:var(--blu)}.t-WEATHER{background:#1f7a8c}.t-OBITUARY{background:#222}.t-COUNCIL,.t-POLITICS{background:var(--org)}.t-ECONOMY,.t-MARKET{background:#0d7a5f}.t-ENVIRONMENT{background:#4d7c2a}.t-HEALTH,.t-SCHOOLS{background:#b0306a}.t-FAITH{background:#7a5c9e}
 .n h3{font-size:19px;margin-top:4px}.lead h3{font-size:28px}.n.new h3::before{content:"NEW ";color:var(--red)}
 .n .body{display:none;margin:8px 0 0;font-size:15px}.n.open .body{display:block}
 .n .src{font-size:13px;margin-top:8px;color:var(--mute)}.n .src a{color:inherit}
@@ -112,6 +112,11 @@ footer{padding:16px max(3vw,16px) 28px;color:var(--mute);font-size:13px}
   <div><h2>AI investors</h2><p class="d">Foreign AI-run firms arrive when the town looks stable and leave when it doesn't.</p><div id="inv"></div></div>
 </section>
 <section class="band econ">
+  <div><h2>Faiths of Heils Pippin</h2><p class="d">Residents found churches, breakaway congregations and cults. Bigger groups can turn on smaller ones in hiring, renting, schools and the street. Disciplined churches deliver votes as a bloc. All faiths are fictional.</p><div id="faiths"></div></div>
+  <div><h2>Between the faiths</h2><p class="d">Tension rises with every act of discrimination and cools with interfaith dialogue or an anti-discrimination law. Members of targeted faiths find jobs harder to get and grow angrier.</p><div id="fheat"></div></div>
+  <div><h2>Faith in the news</h2><p class="d">Patterns drawn from public reporting: bloc voting, a doomsday cult accused of abusing children, a police siege of a church compound, and bias against a religious minority.</p><ul class="chron" id="fchron"></ul></div>
+</section>
+<section class="band econ">
   <div><h2>The people</h2><p class="d">Citizens are born, grow up, move in for work and leave when jobs dry up. New homes follow; when lots run out, the town spreads onto rice land.</p><div id="people"></div></div>
   <div><h2>What the AIs have learned</h2><p class="d">Each political family has its own small neural network. Schemes that stay hidden are rewarded, exposure and jail are punished, and heirs inherit the trained network.</p><div id="minds"></div></div>
   <div><h2>How they learn</h2><p class="d">Each family's network reads the situation (impunity, audits, press, the Ombudsman, police, protests, how close the election is, its own scandals) and estimates how well each of the 14 schemes would pay off right now. When the result comes in (two quiet years, an exposé, a jail term), the network corrects itself by gradient descent. A shared street network does the same for citizens, predicting whether a march would win anything. The networks are written from scratch in plain JavaScript, with no library and no server, so every visitor's browser computes the same numbers.</p><div id="nn"></div></div>
@@ -137,7 +142,7 @@ HP.advance(S, Math.max(now.day, S.day));
 const visible = n => n.day < now.day || (n.day === now.day && n.hr <= now.hr);
 
 /* ---------------- Paper ---------------- */
-const FILTERS = [['All', null], ['Scandals', ['EXPOSÉ', 'BUDGET', 'TECH', 'FARMS']], ['Courts', ['COURT', 'INQUIRY']], ['Streets', ['PROTEST']], ['Elections', ['ELECTION', 'POLITICS', 'COUNCIL']], ['Economy', ['ECONOMY', 'MARKET', 'HEALTH', 'SCHOOLS', 'ENVIRONMENT']], ['Life and death', ['OBITUARY', 'CRIME']], ['Weather', ['WEATHER']]];
+const FILTERS = [['All', null], ['Scandals', ['EXPOSÉ', 'BUDGET', 'TECH', 'FARMS']], ['Courts', ['COURT', 'INQUIRY']], ['Streets', ['PROTEST']], ['Elections', ['ELECTION', 'POLITICS', 'COUNCIL']], ['Economy', ['ECONOMY', 'MARKET', 'HEALTH', 'SCHOOLS', 'ENVIRONMENT']], ['Faith', ['FAITH']], ['Life and death', ['OBITUARY', 'CRIME']], ['Weather', ['WEATHER']]];
 let filt = 0, shown = 40, openId = null, seenIds = new Set(), lastVisCount = 0;
 $('filters').innerHTML = FILTERS.map((f, i) => `<button aria-pressed="${i === 0}" data-i="${i}">${f[0]}</button>`).join('');
 $('filters').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; filt = +b.dataset.i; shown = 40; for (const x of $('filters').children) x.setAttribute('aria-pressed', x === b); renderFeed(); });
@@ -196,6 +201,10 @@ function renderPanels() {
   $('minds').innerHTML = (M.clans.sort((a, b) => b.n - a.n).map(c => `<div class="off"><span class="dot" style="background:${c.bold > 0.3 ? '#d4202a' : c.bold < -0.3 ? '#999' : '#e8772e'}"></span><b>${esc(c.clan)} family</b><span class="w">${c.bold > 0.3 ? 'emboldened' : c.bold < -0.3 ? 'lying low' : 'cautious'}</span><span class="r">${c.best ? 'Favors ' + esc(c.best) : 'Still learning'}${c.worst ? ' · avoids ' + esc(c.worst) : ''} · ${c.n} lessons</span></div>`).join('') || '<p class="d">Learning switched on in December 2026. The first lessons come when a scheme is exposed or stays hidden for two years.</p>') +
     gbar('Citizens who believe protest works', M.belief, '#1f9d55') + gbar('Street network: chance a march wins now', M.street, '#2f6fd6');
   $('nn').innerHTML = `<p class="d" style="margin-top:10px"><b>${M.params.toLocaleString('en-US')}</b> learned weights across ${M.clans.length + M.solo} political minds and the street network.</p>`;
+  const FV = HP.faithsView(S), ftot = Math.max(1, S.cit.length);
+  $('faiths').innerHTML = FV.list.map(f => `<div class="off"><span class="dot" style="background:${f.col}"></span><b>${esc(f.name)}</b><span class="w">${Math.round(f.n / ftot * 100)}%</span><span class="r">${esc(f.kind)}${f.bloc ? ' · votes as a bloc' : ''}${f.leader ? ' · led by ' + esc(f.leader) : ''}${f.exposed ? ' · under investigation' : ''} · tolerance ${Math.round(f.tol * 100)}</span></div>`).join('') + `<p class="d" style="margin-top:8px">${Math.round(FV.none / ftot * 100)}% belong to no faith. ${FV.total} faiths have existed since the founding.</p>`;
+  $('fheat').innerHTML = gbar('Interfaith tension', Math.min(1, FV.heat / 1.5), FV.heat > 0.8 ? '#c0392b' : '#7a5c9e', FV.heat > 0.8 ? 'high' : FV.heat > 0.3 ? 'rising' : 'calm') + `<p class="d" style="margin-top:8px">${FV.law < 0 ? 'An anti-discrimination ordinance protects every faith.' : FV.law > 0 ? 'A "morality ordinance" restricts smaller faiths.' : 'No law on religious discrimination yet.'}</p>`;
+  $('fchron').innerHTML = S.news.filter(n => n.cat === 'FAITH' && n.imp >= 3 && visible(n)).slice(-6).reverse().map(n => `<li><b>${esc(HP.fmt(n.day))}</b> ${esc(n.h)}</li>`).join('') || '<li>No major faith stories yet.</li>';
   $('inv').innerHTML = gbar('Investor confidence', E.conf, E.conf > 0.5 ? '#1f9d55' : '#c0392b') + (invs.map(i => `<div class="off"><span class="dot" style="background:${i.st === 'gone' ? '#999' : '#0d7a5f'}"></span><b>${esc(i.name)}</b><span class="w">${i.st === 'gone' ? 'left' : i.st === 'build' ? 'building' : (i.jobs * 100) + ' jobs'}</span><span class="r">${esc(HP.SECT[i.s].label)} · arrived ${esc(HP.fmt(i.day))}</span></div>`).join('') || '<p class="d">No foreign investor has trusted the town yet.</p>');
   const tot = I.power.corrupt + I.power.people || 1, c = I.power.corrupt / tot * 100;
   $('mc').style.width = c + '%'; $('mp').style.width = (100 - c) + '%';
@@ -322,6 +331,13 @@ function initWorld() {
           else { box(x + 0.05, y, z + 0.15, 0.9, bd ? 0.3 : 0.6, 0.7, cl2 ? '#8a857c' : '#c9c2b0'); if (!bd) { box(x + 0.05, y + 0.6, z + 0.15, 0.9, 0.12, 0.35, '#9a948a'); box(x + 0.72, y, z + 0.72, 0.14, 1.3, 0.14, '#8a8a8a'); } }
           if (bd) { box(x + 0.02, y, z + 0.02, 0.06, 1.2, 0.06, '#f39c12'); box(x - 0.4, y + 1.2, z + 0.02, 1.4, 0.05, 0.05, '#f39c12'); }
           if (cl2) box(x - 0.02, y + 0.05, z - 0.02, 1.04, 0.3, 0.02, '#4b4b4b'); break; }
+        case 'chapel': case 'temple': case 'compound': {
+          const fc = (S.faiths[b.faith] || {}).col || '#ccc';
+          if (b.st === 'ruin') { box(x + 0.15, y, z + 0.15, 0.7, 0.2, 0.7, '#5d5a54'); box(x + 0.2, y + 0.2, z + 0.2, 0.15, 0.35, 0.1, '#3b3936'); box(x + 0.6, y + 0.2, z + 0.55, 0.12, 0.25, 0.12, '#3b3936'); break; }
+          if (b.k === 'chapel') { box(x + 0.2, y, z + 0.15, 0.6, 0.55, 0.7, '#f4f1e6', 0.04); box(x + 0.15, y + 0.55, z + 0.1, 0.7, 0.12, 0.8, fc); box(x + 0.45, y + 0.67, z + 0.12, 0.1, 0.45, 0.1, '#f4f1e6'); box(x + 0.35, y + 0.95, z + 0.12, 0.3, 0.07, 0.1, fc); win(x + 0.42, y + 0.18, z + 0.14, 0.16, 0.24, 0.02); }
+          else if (b.k === 'temple') { box(x + 0.08, y, z + 0.08, 0.84, 0.7, 0.84, '#eef0f2', 0.03); box(x + 0.05, y + 0.7, z + 0.05, 0.9, 0.08, 0.9, fc); for (const [ox, oz] of [[0.1, 0.1], [0.75, 0.1], [0.1, 0.75], [0.75, 0.75]]) box(x + ox, y + 0.78, z + oz, 0.15, 0.9, 0.15, '#eef0f2'); box(x + 0.4, y + 0.78, z + 0.4, 0.2, 0.5, 0.2, fc); win(x + 0.3, y + 0.25, z + 0.07, 0.4, 0.3, 0.02); }
+          else { for (const [ox, oz, w, d] of [[0, 0, 1, 0.06], [0, 0.94, 1, 0.06], [0, 0, 0.06, 1], [0.94, 0, 0.06, 1]]) box(x + ox, y, z + oz, w, 0.35, d, '#8d7b5c'); box(x + 0.25, y, z + 0.25, 0.5, 0.45, 0.5, '#d9cfb8'); box(x + 0.2, y + 0.45, z + 0.2, 0.6, 0.08, 0.6, fc); box(x + 0.45, y + 0.53, z + 0.45, 0.1, 0.9, 0.1, '#d9cfb8'); box(x + 0.38, y + 1.4, z + 0.38, 0.24, 0.24, 0.24, '#ffd84a', 0.05); if (b.st === 'raided') { box(x - 0.05, y + 0.25, z - 0.05, 1.1, 0.03, 0.02, '#ffcc00'); box(x + 0.15, y, z - 0.35, 0.3, 0.2, 0.14, '#1d3f8f'); } }
+          break; }
         case 'hub': box(x + 0.05, y, z + 0.05, 0.9, 1.2, 0.9, b.st === 'raided' ? '#3b3d45' : '#24262f'); for (let k = 0; k < 4; k++) box(x + 0.04, y + 0.2 + k * 0.26, z + 0.04, 0.92, 0.04, 0.92, b.st === 'raided' ? '#555' : '#ff3ea5'); if (b.st === 'raided') { box(x - 0.05, y + 0.3, z - 0.05, 1.1, 0.03, 0.02, '#ffcc00'); box(x + 0.2, y, z - 0.3, 0.25, 0.18, 0.12, '#1d3f8f'); box(x + 0.27, y + 0.18, z - 0.27, 0.1, 0.04, 0.06, '#d4202a'); } break;
       }
     }
