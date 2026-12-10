@@ -11,13 +11,16 @@
   const PARALLEL = {
     flood: 'typhoon', weather: 'typhoon', crime: 'pressKill', obituary: 'typhoon', protest: 'march', court: 'bigfish', inquiry: 'discaya',
     money: 'flood', election: 'votebuy', faith: 'incvote', cult: 'socorro', raid: 'kojc', bias: 'faithbias', market: 'x_rice-emergency',
-    invest: 'fdi', eruption: 'taal', quake: 'yolanda', fire: 'yolanda', drought: 'x_rice-emergency', pantry: 'pantry', relief: 'epal', pandemic: 'pharmally', health: 'hospital', school: 'x_learning-poverty', council: 'dynasty', env: 'x_reclamation', town: 'dynasty', hub: 'pogo'
+    invest: 'fdi', tax: 'train', auction: 'rpvara', infra: 'chico', eruption: 'taal', quake: 'yolanda', fire: 'yolanda', drought: 'x_rice-emergency', pantry: 'pantry', relief: 'epal', pandemic: 'pharmally', health: 'hospital', school: 'x_learning-poverty', council: 'dynasty', env: 'x_reclamation', town: 'dynasty', hub: 'pogo'
   };
 
   function pickScene(n) {
     const t = (n.h + ' ' + n.b).toLowerCase(), c = n.cat;
     if (/compound|sect leader|prophet|chosen|world did not end|cult|holy ark|kingdom of|divine mission|celestial|last light/.test(t)) return /surround|raid|standoff|surrender|tunnel|barricade/.test(t) ? 'raid' : 'cult';
     if (/^after the |nasaan ang tulong/.test(t)) return 'relief';
+    if (/tax-delinquency auction|lose homes at/.test(t)) return 'auction';
+    if (/daily fee|sales levy|vendor and tricycle|strike against new fees|assessor|reassess|idle-land|amnesty|delinquents/.test(t)) return 'tax';
+    if (/\bloan\b|exim|bonds|takes over the town|does not work|opens$|restructures|finances; /.test(t) && !/EXPOSÉ/.test(c)) return 'infra';
     if (/EXPOSÉ|BUDGET|COURT|INQUIRY/.test(c)) { /* scandals keep their own scenes */ }
     else if (/mount pippin|erupts|ashfall/.test(t)) return 'eruption';
     else if (/earthquake|magnitude/.test(t)) return 'quake';
@@ -138,6 +141,29 @@
         for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) { box(-2.2 + i * 0.5, j * 0.5, -1.4, 0.42, 0.48, 0.35, '#f4f1e6'); box(-2.12 + i * 0.5, j * 0.5 + 0.12, -1.06, 0.26, 0.26, 0.01, '#e0ac69'); }
         person(1.4, -1.4, { shirt: '#e8772e' }); const cam2 = box(2.2, 0.9, -0.6, 0.3, 0.22, 0.2, '#222'); person(2.1, -0.4, { shirt: '#222' }); anim.push(tt => { cam2.material.emissive.setHex(Math.sin(tt * 5) > 0.93 ? 0xffffff : 0); });
         for (let k = 0; k < 10; k++) person(-4 + k * 0.8, 1.2 + (k % 2) * 0.5, { shirt: SH[k % 8] });
+        break; }
+      case 'tax': {
+        ground('#b7b2a6', 12);
+        for (let i = 0; i < 4; i++) { const x = -4 + i * 2.1; box(x, 0, -1.5, 1.6, 0.7, 1, '#c79d62'); box(x - 0.1, 1.5, -1.6, 1.8, 0.08, 1.2, ['#d4202a', '#ffcc00', '#2f6fd6', '#1f9d55'][i]); for (let k = 0; k < 2; k++) box(x + k * 1.5, 0, -1.55, 0.06, 1.5, 0.06, '#666'); person(x + 0.6, -2.2, { shirt: SH[i + 2] }); }
+        person(0.2, 0.6, { shirt: '#f4f1e6' }); box(0.5, 0.75, 0.55, 0.35, 0.25, 0.05, '#ffffff'); box(-0.3, 0, 0.9, 0.5, 0.75, 0.4, '#5d4037');
+        for (let k = 0; k < 6; k++) { const c = box(0.1 + k * 0.05, 0.75 + k * 0.03, 1.0, 0.12, 0.02, 0.12, '#ffcc33', { glow: true }); anim.push(tt => { c.position.y = 0.76 + ((tt * 0.6 + k * 0.17) % 1) * 0.5; }); }
+        box(-5, 0, 2, 0.08, 1.8, 0.08, '#555'); box(-5.6, 1.5, 2, 1.3, 0.55, 0.05, '#ffffff'); box(-5.5, 1.75, 1.98, 1.1, 0.1, 0.02, '#d4202a'); box(-5.5, 1.58, 1.98, 0.8, 0.07, 0.02, '#333');
+        for (let k = 0; k < 6; k++) person(-3 + k * 1.1, 2.2, { shirt: SH[k], bob: true, sign: k % 2 ? '#ffffff' : null });
+        break; }
+      case 'auction': {
+        ground('#7cae52', 14); house(-3.5, -1.5, '#f4e4c1', '#b8432f', 1.2); house(-1, -1.5, '#a9d1e8', '#2e6db4', 1.2); house(1.5, -1.5, '#e9a9a0', '#3f8f5a', 1.2);
+        for (const hx of [-3.5, 1.5]) { box(hx + 0.2, 0.3, -0.29, 0.8, 0.5, 0.03, '#ffcc00'); box(hx + 0.28, 0.55, -0.31, 0.64, 0.08, 0.02, '#d4202a'); box(hx + 0.28, 0.4, -0.31, 0.5, 0.06, 0.02, '#333'); }
+        box(-0.5, 0, 1, 1.4, 0.8, 0.6, '#5d4037'); person(0, 0.6, { y: 0, shirt: '#222' }); const g = box(0.5, 0.85, 1.1, 0.25, 0.1, 0.1, '#3e2723'); anim.push(tt => { g.position.y = 0.9 + Math.max(0, Math.sin(tt * 2)) * 0.2; });
+        for (let k = 0; k < 3; k++) person(2.4 + k * 0.6, 2, { shirt: '#ffffff' });
+        for (let k = 0; k < 5; k++) person(-4 + k * 0.9, 2.6, { shirt: SH[k + 1] }); box(-4.4, 0, 3.3, 0.9, 0.5, 0.6, '#b98b55'); box(-3.4, 0, 3.3, 0.6, 0.4, 0.5, '#8a6a3f');
+        break; }
+      case 'infra': {
+        ground('#a6a198', 14); const river = box(-7, -0.15, 0.5, 14, 0.1, 2.6, '#5b8aa6'); anim.push(tt => { river.material.color.setHSL(0.56, 0.3, 0.48 + Math.sin(tt) * 0.02); });
+        box(-6, 0.9, 1.1, 12, 0.25, 1.4, '#b7b9bd'); for (let k = 0; k < 4; k++) box(-4.5 + k * 3, -0.1, 1.5, 0.4, 1.0, 0.6, '#9c9a94');
+        box(-6, 1.15, 1.1, 12, 0.12, 0.06, '#d4202a'); box(-6, 1.15, 2.44, 12, 0.12, 0.06, '#d4202a');
+        const crane = box(3.5, 0, -3, 0.3, 4.5, 0.3, '#f39c12'); box(1.2, 4.4, -3, 4, 0.2, 0.2, '#f39c12'); const hook = box(1.6, 3, -3, 0.1, 1.4, 0.1, '#333'); anim.push(tt => { hook.position.x = 1.7 + Math.sin(tt * 0.5) * 1.4; });
+        box(-4, 0, -3, 3, 1.4, 0.1, '#ffffff'); box(-3.9, 0.9, -3.05, 2.8, 0.3, 0.02, '#c0392b'); box(-3.9, 0.5, -3.05, 2, 0.15, 0.02, '#333'); box(-3.9, 0.25, -3.05, 2.4, 0.12, 0.02, '#333');
+        for (let k = 0; k < 6; k++) person(-4.5 + k * 1.1, -1.6, { shirt: k === 2 ? '#e8772e' : SH[k] }); box(-2.3, 0.9, -1.4, 1.4, 0.05, 0.05, '#d4202a');
         break; }
       case 'pantry': {
         ground('#c8b48a', 14); house(-5, -3, '#f4e4c1', '#b8432f', 1.4); house(3.4, -3, '#a9d1e8', '#2e6db4', 1.4);

@@ -30,6 +30,10 @@ const SOURCES = {
   yolanda: { t: 'COA: Yolanda relief goods spoiled and aid left unused (Inquirer)', u: 'https://newsinfo.inquirer.net/637302/coa-yolanda-aid-wasted-unused' },
   taal: { t: 'Taal Volcano eruption displaces over 26,000 families in Batangas (2020)', u: 'https://newsinfo.inquirer.net/1213821/over-26000-families-in-batangas-affected-by-taal-eruption' },
   epal: { t: 'Palace: aid and food packs must bear no names of officials (2020)', u: 'https://newsinfo.inquirer.net/1251674/palace-aid-food-packs-must-bear-no-names-of-govt-officials' },
+  chico: { t: 'Ex-lawmaker raises alarm over "onerous" China loan for Chico River irrigation (Inquirer)', u: 'https://newsinfo.inquirer.net/1090608/ex-lawmaker-raises-alarm-over-onerous-china-loan' },
+  debt: { t: 'Philippines ends 2025 with record ₱17.71 trillion debt (GMA News)', u: 'https://www.gmanetwork.com/news/money/economy/975224/ph-ends-2025-with-record-17-71-trillion-debt/story' },
+  rpvara: { t: 'Will the Real Property Valuation Reform Act raise amilyar? (Manila Bulletin, 2024)', u: 'https://mb.com.ph/2024/6/13/will-real-property-valuation-reform-act-lead-to-increased-amilyar' },
+  train: { t: 'PIDS: more Filipinos dragged into poverty by higher taxes under TRAIN', u: 'https://pids.gov.ph/details/more-filipinos-dragged-into-poverty-by-higher-taxes-under-train' },
   pantry: { t: 'Maginhawa community pantry continues despite red-tagging (2021)', u: 'https://newsinfo.inquirer.net/1421479/maginhawa-community-pantry-to-continue-despite-red-tagging-says-organizer' },
   typhoon: { t: 'Typhoon Kalmaegi floods trap survivors on roofs; dozens dead (Al Jazeera, Nov 2025)', u: 'https://www.aljazeera.com/news/2025/11/4/typhoon-kalmaegi-flooding-kills-more-than-40-in-the-philippines' },
   pressKill: { t: 'Radio journalist shot dead by motorcycle-riding gunmen (CPJ, July 2025)', u: 'https://cpj.org/2025/07/radio-journalist-erwin-labitad-segovia-shot-dead-in-the-philippines/' },
@@ -626,11 +630,13 @@ function weather(S, doy) {
     const len = ri(S, 2, 4); S.storm = { name: NAMES[S.stormN++ % NAMES.length], pow: 0.25 + R(S) * 0.75, len, days: len };
     news(S, 'WEATHER', 2, `Signal No. ${Math.min(5, 1 + Math.floor(S.storm.pow * 4))} raised as Typhoon ${S.storm.name} approaches`, `Forecasters expect heavy rain over the Pippin river basin. Riverside families in Ilog are advised to evacuate.`, { loc: DCENTER[4] });
   }
-  S.flood = S.storm ? S.flood : Math.max(0, S.flood - 0.04);
+  S.flood = S.storm ? S.flood : Math.max(0, S.flood - 0.04 - 0.05 * (S.drainQ || 0));
 }
 function newYear(S, y) {
   const needs = 2.3 * S.cit.length, left = S.treasury;
-  const borrow = Math.max(0, needs - S.budget) + Math.max(0, -left);
+  let borrow = Math.max(0, needs - S.budget) + Math.max(0, -left);
+  if ((S.ec.debtRatio || 0) > 0.25) borrow *= 0.25; // lenders stop rolling over a town that already owes too much
+  S.ec.debt = Math.max(0, S.ec.debt * 0.95);
   S.ec.deficit = borrow > 20; S.ec.debt += borrow;
   if (S.ec.debt > 0 && left > 50 && councilControl(S) === 'reform') { const pay = Math.min(S.ec.debt, left * 0.5); S.ec.debt -= pay; }
   const honest = S.budget - S.leakYear + borrow * 0.6;
@@ -646,7 +652,7 @@ function newYear(S, y) {
   for (const p of S.pols) if (p.status !== 'dead') { p.age++; polYear(S, p); }
   S.leakYear = 0;
   for (let i = 0; i < N * N; i++) { const b = S.b[i]; if (b && b.k === 'house' && b.st === 'ruin' && ch(S, 0.5)) b.st = 'ok'; }
-  evolveOfficials(S); legislate(S);
+  evolveOfficials(S); legislate(S); fiscYear(S); loanDecide(S);
   for (const dk of S.dikes) dk.q = cl(dk.q - 0.04);
   if (S.services > 0.5 && S.dikes.some(d => d.q < 0.3) && councilControl(S) === 'reform') { const dk = S.dikes.reduce((a, b) => a.q < b.q ? a : b); dk.q = 0.85; dk.ghost = false; dk.sign = false; news(S, 'TOWN', 2, `Rebuilt Ilog flood wall passes independent inspection`, `Engineers from the provincial university certified the segment. Residents painted the wall in murals.`, { loc: locOf(dk.tiles[2]) }); S.mapVer++; }
   S.mapVer++;
@@ -967,6 +973,135 @@ function crisisStep(S) {
 
 Object.assign(EXPOSE, DSCHEME); Object.assign(SCHEME_NAME, DSCHEME_NAME);
 function disView(S) { return { active: S.dis.filter(d => d.phase !== 'done'), recent: S.dis.slice(-8).reverse(), mutual: S.mutual || 0, lockdown: !!S.lockdown, ash: S.ash || 0, drought: S.drought || 0 }; }
+/* ---------- Taxes, fairness and infrastructure loans (engine 7) ----------
+   Who pays: each tax lands differently on poor, middle and rich residents.
+   Loans: projects are borrowed for, built (or padded and half-built), and must be repaid. */
+const LENDERS = [
+  { id: 'exim', n: 'Eastern Exim Bank', rate: [0.02, 0.03], term: 20, grace: 7, coll: true, pad: 1.1, note: 'a foreign state bank that names its own contractor and takes town revenue as collateral' },
+  { id: 'pdb', n: 'Pacific Development Bank', rate: [0.01, 0.025], term: 25, grace: 8, coll: false, pad: 0.45, note: 'a development bank that requires open bidding' },
+  { id: 'bank', n: 'Land Bank of Pippin', rate: [0.055, 0.08], term: 10, grace: 2, coll: false, pad: 1, note: 'a state bank lending at commercial rates' },
+  { id: 'bond', n: 'Heils Pippin town bonds', rate: [0.065, 0.09], term: 7, grace: 0, coll: false, pad: 1, note: 'bonds sold to Burol families and banks' }];
+const PROJ = [
+  { k: 'irrigation', n: 'Bukid pump irrigation system', d: 3, cost: [225, 450], yrs: 2, coll: 'irrigation fees', eff: (S, q) => { S.ec.farm = Math.min(85, S.ec.farm + 7 * q); } },
+  { k: 'bridge', n: 'second Ilog bridge', d: 4, cost: [300, 625], yrs: 3, coll: 'bridge tolls', eff: (S, q) => { S.ec.smes += 5 * q; S.ec.conf = cl(S.ec.conf + 0.03 * q); } },
+  { k: 'road', n: 'Palengke–Bukid farm-to-market road', d: 2, cost: [150, 350], yrs: 1, coll: 'market stall rents', eff: (S, q) => { S.ec.farm = Math.min(85, S.ec.farm + 3 * q); S.ec.smes += 3 * q; } },
+  { k: 'drain', n: 'Ilog drainage and pumping station', d: 4, cost: [250, 550], yrs: 2, coll: 'water utility revenue', eff: (S, q) => { S.drainQ = Math.max(S.drainQ || 0, q); } },
+  { k: 'hospital', n: 'Poblacion district hospital', d: 1, cost: [375, 750], yrs: 3, coll: 'hospital income', eff: (S, q) => { for (let i = 0; i < 5; i++) S.ec.health[i] = cl(S.ec.health[i] + 0.07 * q * (i >= 3 ? 1.5 : 1)); } },
+  { k: 'port', n: 'river port expansion', d: 4, cost: [350, 700], yrs: 3, coll: 'port fees', eff: (S, q) => { S.ec.smes += 6 * q; S.ec.conf = cl(S.ec.conf + 0.04 * q); } }];
+const fiscInit = (S) => { const E = S.ec; E.fees = 0.015; E.prop = 0.015; E.exempt = 0.2; E.arrears = 0; E.loanDue = 0; E.burden = [0, 0, 0];
+  S.loans = []; S.fisc = { arrY: 0, seized: 0, lastRevolt: -999, lastAuction: -999, squeeze: [] }; };
+function burden(S) { const E = S.ec;
+  E.burden = [E.levy * 1.4 + E.fees * 1.6 + E.prop * 0.35, E.tax * 0.55 + E.levy * 0.8 + E.fees * 0.5 + E.prop * 1.0, (E.tax * 0.9 + E.prop * 0.8) * (1 - E.exempt) * (1 - E.evasion * 0.8) + E.levy * 0.25];
+  return E.burden; }
+const yearOf = (S, d) => cal(d != null ? d : S.day).y;
+function loanTotal(S) { return S.loans.reduce((a, l) => a + (l.st === 'paid' ? 0 : l.bal), 0); }
+// yearly repayment schedule, applied inside econYear
+function loanService(S) {
+  let due = 0; const y = yearOf(S);
+  for (const l of S.loans) { if (l.st === 'paid') { l.due = 0; continue; }
+    const t = y - l.y0, prin = t >= l.grace ? Math.min(l.bal, l.amt / Math.max(1, l.term - l.grace)) : 0;
+    l.int = l.bal * l.rate; l.prin = prin; l.due = l.int + prin; due += l.due; }
+  return due;
+}
+function payLoans(S, pay, due) {
+  const f = due > 0 ? pay / due : 1;
+  for (const l of S.loans) if (l.st !== 'paid' && l.due > 0) { const p = l.due * f; l.paid += p; l.bal = Math.max(0, l.bal - Math.max(0, p - l.int));
+    if (l.bal < 0.05 && yearOf(S) - l.y0 >= l.grace) { l.bal = 0; l.st = 'paid';
+      news(S, 'ECONOMY', 3, `Heils Pippin makes its last payment on the ${l.name} loan`, `The town borrowed ${peso(l.amt)} from ${l.lender} in Year ${l.y0} and repaid ${peso(l.paid)} in all. ${l.q < 0.35 ? 'The project it paid for never worked.' : 'The project is still in use.'}`, { loc: locOf(S.civic.hall), src: 'debt' }); } }
+}
+// a council decides how to cover a squeeze: fair or unfair taxes
+function fiscalSqueeze(S) {
+  const E = S.ec, ctl = councilControl(S), m = byRole(S, 'mayor'), hall = locOf(S.civic.hall), due = E.loanDue + E.debtService;
+  const why = E.arrears > 0 ? `The town is ${peso(E.arrears)} behind on its loan payments.` : `Loan and debt payments will take ${peso(due)} of this year's budget.`;
+  if (ctl === 'reform' || (m && bloc(m) === 'reform' && ch(S, 0.5))) {
+    const opt = pick(S, ['reassess', 'evasion', 'idle', E.fees > 0.03 ? 'cutfees' : 'evasion']);
+    if (opt === 'reassess') { E.prop = cl(E.prop + 0.008, 0, 0.08); E.exempt = cl(E.exempt - 0.2); news(S, 'COUNCIL', 3, `Council reassesses Burol mansions at market value; some were still taxed at 1998 prices`, `${why} The reform bloc chose to tax property where the money is. Burol homeowners' associations have filed a petition against it.`, { loc: DCENTER[0], src: 'rpvara' }); }
+    else if (opt === 'idle') { E.prop = cl(E.prop + 0.005, 0, 0.08); E.exempt = cl(E.exempt - 0.12); news(S, 'COUNCIL', 3, `Idle-land tax passed on Burol estates held for speculation`, `${why} Landowners who leave lots empty will pay an extra 5% a year. Three council families own most of the land affected.`, { loc: DCENTER[0], src: 'rpvara' }); }
+    else if (opt === 'cutfees') { E.fees = cl(E.fees - 0.012, 0.005, 0.12); E.evasion = cl(E.evasion - 0.05); news(S, 'COUNCIL', 3, `Council scraps vendor and tricycle fees, sends collectors to Burol instead`, `${why} The reform bloc says the town's ten largest taxpayers owe more in back taxes than all market vendors pay in a year.`, { loc: locOf(S.civic.market), src: 'train' }); }
+    else { E.evasion = cl(E.evasion - 0.07); news(S, 'COUNCIL', 3, `Treasurer publishes list of the town's biggest tax delinquents`, `${why} Most names on the list are construction firms and families with seats on the council.`, { loc: hall, src: 'train' }); }
+    return; }
+  const opt = pick(S, ['fees', 'levy', 'amilyar', 'amnesty', 'fees']);
+  if (opt === 'fees') { E.fees = cl(E.fees + 0.015, 0, 0.12); const f = ri(S, 10, 40);
+    news(S, 'COUNCIL', 3, `New ₱${f} daily fee for market vendors, tricycle drivers and sari-sari stores`, `${why} The council also raised barangay clearance and garbage fees. Councilors' own businesses in Burol were not covered: their permits are renewed "online."`, { loc: locOf(S.civic.market), src: 'train' }); }
+  else if (opt === 'levy') { E.levy = cl(E.levy + 0.012, 0, 0.3);
+    news(S, 'COUNCIL', 3, `Sales levy raised on rice, fuel and sardines to pay the town's loans`, `${why} Economists say a tax on basic goods takes a larger share of a poor family's income than a rich one's.`, { loc: locOf(S.civic.market), src: 'train' }); }
+  else if (opt === 'amilyar') { E.prop = cl(E.prop + 0.01, 0, 0.08); E.exempt = cl(E.exempt + 0.15, 0, 0.7);
+    news(S, 'COUNCIL', 3, `Ilog and Palengke homes reassessed upward; Burol estates kept at old values`, `${why} Property bills in the riverside districts will roughly double. The assessor says Burol's schedule "is still under review", as it has been for 20 years.`, { loc: DCENTER[4], src: 'rpvara' }); }
+  else { E.exempt = cl(E.exempt + 0.1, 0, 0.7); E.evasion = cl(E.evasion + 0.03); E.fees = cl(E.fees + 0.008, 0, 0.12);
+    news(S, 'COUNCIL', 3, `Tax amnesty for "big taxpayers" passed alongside new fees for small ones`, `${why} Delinquent estates and firms may settle for 10% of what they owe. Small stores will pay a new "business recovery fee."`, { loc: hall, src: 'train' }); }
+}
+// mayors borrow for infrastructure; some pad the loan
+function loanDecide(S) {
+  const E = S.ec, m = byRole(S, 'mayor'); if (!m) return;
+  const active = S.loans.filter(l => l.st !== 'paid'), y = yearOf(S);
+  if (active.length >= 4 || (E.debtRatio || 0) > 0.38 || E.arrears > 0) return;
+  const elec = (nextElectionDay(S) - S.day) < 730, ref = bloc(m) === 'reform';
+  if (!ch(S, 0.18 + (elec ? 0.18 : 0) + m.greed * 0.15 - (ref ? 0.05 : 0))) return;
+  const opts = PROJ.filter(p => !S.loans.some(l => l.k === p.k && (l.st !== 'paid' || y - l.y0 < 18))); if (!opts.length) return;
+  const pj = pick(S, opts), exploit = m.greed * (0.45 + S.impunity) * boldness(S, m) * (1 - 0.5 * m.fear) * (ref ? 0.15 : 1);
+  const L = ref ? (ch(S, 0.7) ? LENDERS[1] : LENDERS[2]) : pick(S, [LENDERS[0], LENDERS[0], LENDERS[1], LENDERS[2], LENDERS[3]]);
+  const cost = Math.round((pj.cost[0] + R(S) * (pj.cost[1] - pj.cost[0])) * (S.cit.length / 360));
+  const padded = ch(S, cl(exploit * L.pad * 0.8)), amt = Math.round(cost * (padded ? 1.3 + R(S) * 0.6 : 1));
+  const take = padded ? Math.round((amt - cost) * (0.5 + R(S) * 0.4) + amt * 0.05) : 0, q = padded ? 0.15 + R(S) * 0.45 : 0.7 + R(S) * 0.3;
+  const rate = Math.round((L.rate[0] + R(S) * (L.rate[1] - L.rate[0]) + (E.rateBump || 0)) * 1000) / 1000;
+  // Local Government Code: debt service may not exceed 20% of regular income; family councils stretch it
+  const cap = (ref ? 0.2 : 0.2 + S.impunity * 0.3) * (E.revenue + 700 * (S.cit.length / 360)) - active.reduce((t, l) => t + l.amt / Math.max(1, l.term - l.grace) + l.bal * l.rate, 0) - (E.debtService || 0);
+  const yearly = amt * (1 / Math.max(1, L.term - L.grace) + L.rate[1]), waive = !ref && yearly > cap && elec && ch(S, cl(m.greed * S.impunity * 1.2)); if (yearly > cap && !waive) return;
+  let lot = emptyLot(S, pj.d); for (const d2 of [3, 2, 1, 4, 0]) if (lot < 0) lot = emptyLot(S, d2);
+  const l = { id: S.nid++, k: pj.k, name: pj.n, lender: L.n, lid: L.id, amt, cost, rate, term: L.term, grace: L.grace, y0: y + 1, bal: amt, paid: 0, due: 0, q, st: 'build', done: S.day + pj.yrs * 365, coll: L.coll ? pj.coll : null, seized: false, lot, by: m.id };
+  S.loans.push(l); if (lot >= 0) { S.b[lot] = { k: 'infra', w: 1, d: 1, st: 'build', sub: pj.k, lid: L.id }; S.mapVer++; }
+  const share = Math.round(amt * 1e6 / Math.max(1, S.cit.length * 100)), total = Math.round(amt * (1 + rate * (L.term - L.grace / 2) * 0.55));
+  news(S, 'BUDGET', 3, `${peso(amt)} loan from ${L.n} for the ${pj.n} approved`, `${ptitle(m)} signed the loan with ${L.note}. ${waive ? 'The council waived the legal cap on debt payments to approve it before the election. ' : ''}Interest is ${(rate * 100).toFixed(1)}% a year, with payments starting in Year ${y + 1 + L.grace} and running to Year ${y + 1 + L.term}. With interest the town will repay about ${peso(total)}, or ₱${share.toLocaleString('en-US')} for every resident.${L.coll ? ` The ${pj.coll} are pledged as collateral.` : ''}`, { loc: lot >= 0 ? locOf(lot) : locOf(S.civic.hall), src: L.coll ? 'chico' : 'debt' });
+  if (padded) { const eng = byRole(S, 'eng'), who = [m.id].concat(eng && eng.id !== m.id && eng.greed > 0.4 ? [eng.id] : []);
+    const sc = { id: S.nid++, k: 'loanpad', src: L.coll ? 'chico' : 'flood', who, firm: firm(S), day: S.day, amt: amt - cost, take, found: false, sloppy: 1.1, loc: lot >= 0 ? locOf(lot) : locOf(S.civic.hall), d: pj.d, extra: { proj: pj.n, lender: L.n, total: amt, endY: y + 1 + L.term, tied: L.coll }, x: polX(S, m) };
+    S.schemes.push(sc); S.leakYear += take; S.stolen += take; S.stolenTerm += take; m.wealth += take; m.lastSch = { k: 'loanpad', x: sc.x }; l.sch = sc.id; }
+}
+function loansDaily(S) {
+  for (const l of S.loans) if (l.st === 'build' && S.day >= l.done) {
+    const b = l.lot >= 0 ? S.b[l.lot] : null; S.mapVer++;
+    if (l.q < 0.35) { l.st = 'idle'; l.broken = true; if (b) b.st = 'idle';
+      news(S, 'TOWN', 4, `The ${peso(l.amt)} ${l.name} is "finished" but does not work`, `${l.k === 'irrigation' ? 'The pumps were installed above the river line and have never drawn water.' : l.k === 'bridge' ? 'Engineers closed the bridge a week after it opened because of cracks in two pillars.' : l.k === 'hospital' ? 'The building has no equipment, no water connection and no staff.' : l.k === 'drain' ? 'The pumping station floods along with the rest of Ilog.' : 'Contractors left months ago; the work stopped at half the planned length.'} The town will keep paying for it until Year ${l.y0 + l.term}.`, { loc: l.lot >= 0 ? locOf(l.lot) : locOf(S.civic.hall), src: l.lid === 'exim' ? 'chico' : 'flood' });
+      const sc = l.sch && S.schemes.find(s => s.id === l.sch); if (sc && !sc.found && ch(S, 0.5)) expose(S, sc, 'press');
+    } else { l.st = 'ok'; if (b) b.st = 'ok'; const pj = PROJ.find(p => p.k === l.k); pj.eff(S, l.q); const m = pol(S, l.by);
+      news(S, 'TOWN', 2, `${l.name[0].toUpperCase() + l.name.slice(1)} opens`, `${m && bloc(m) === 'trapo' ? `Tarpaulins thanking ${pname(m)} lined the road to the ribbon-cutting, although residents are paying for it.` : 'The opening was a short ceremony with no tarpaulins.'} Repayments to ${l.lender} run until Year ${l.y0 + l.term}.`, { loc: l.lot >= 0 ? locOf(l.lot) : locOf(S.civic.hall) }); }
+  }
+}
+function fiscYear(S) {
+  const E = S.ec;
+  // arrears: seize collateral or restructure at a penalty
+  if (E.arrears > 0.5) { S.fisc.arrY++;
+    if (S.fisc.arrY >= 2) { const l = S.loans.find(x => x.coll && !x.seized && x.st !== 'paid');
+      if (l) { l.seized = true; S.fisc.seized += 0.05; E.arrears = Math.max(0, E.arrears - l.amt * 0.3); E.conf = cl(E.conf - 0.08); for (const c of S.cit) c.anger = cl(c.anger + 0.04);
+        news(S, 'ECONOMY', 5, `${l.lender} takes over the town's ${l.coll} after missed payments`, `Under the loan contract, ${l.lender} now collects the ${l.coll} until the debt is settled. Lawyers say the agreement was signed under foreign law and that the town "waived immunity." Residents' fees will now go abroad.`, { loc: l.lot >= 0 ? locOf(l.lot) : locOf(S.civic.hall), src: 'chico' }); }
+      else { const pen = E.arrears * 0.25; E.debt += E.arrears + pen; news(S, 'ECONOMY', 4, `Heils Pippin restructures overdue loans; penalties add ${peso(pen)}`, `Lenders agreed to stretch ${peso(E.arrears)} in missed payments over more years at higher interest. The town's credit rating was cut, so future loans will cost more.`, { loc: locOf(S.civic.hall), src: 'debt' }); E.arrears = 0; E.rateBump = (E.rateBump || 0) + 0.005; }
+      S.fisc.arrY = 0; } }
+  else S.fisc.arrY = 0;
+  if (E.debt + loanTotal(S) > 4 * S.budget && S.day - (S.fisc.lastBail || -9999) > 365 * 12) { S.fisc.lastBail = S.day;
+    const cut = E.debt * 0.6; E.debt -= cut; E.arrears = 0; S.audit = cl(S.audit + 0.08); S.impunity = cl(S.impunity - 0.03); E.levy = cl(E.levy + 0.01, 0, 0.3); S.services = cl(S.services - 0.05);
+    news(S, 'ECONOMY', 5, `National government takes over Heils Pippin's finances; ${peso(cut)} in debt written off`, `The town could no longer pay even the interest on what it owed. In exchange for the write-off, a national finance team now signs every disbursement, and the town must cut spending and raise its sales levy. "We are paying for loans we never saw the benefit of," a vendor said.`, { loc: locOf(S.civic.hall), src: 'debt' }); }
+  const squeeze = E.arrears > 0 || (E.loanDue + E.debtService) > S.budget * 0.16 || S.budget < 2.3 * S.cit.length * 0.75;
+  if (squeeze && ch(S, 0.75)) fiscalSqueeze(S);
+  else if (councilControl(S) === 'reform' && E.fees > 0.02 && ch(S, 0.3)) { E.fees = cl(E.fees - 0.01, 0.005, 0.12); news(S, 'COUNCIL', 2, `Council lowers vendor and tricycle fees`, `With loan payments under control, the reform bloc rolled back last term's fees on small earners.`, { loc: locOf(S.civic.market), src: 'train' }); }
+  // tax-delinquency auctions of poor homes when property tax bites
+  const b = burden(S);
+  if (E.prop > 0.025 && b[0] > 0.12 && S.day - S.fisc.lastAuction > 700 && ch(S, 0.5)) { S.fisc.lastAuction = S.day;
+    const v = S.cit.filter(c => c.cls === 0 && (c.d === 4 || c.d === 2) && c.age > 25); const n = Math.min(v.length, ri(S, 2, 6)); const clan = pick(S, inOffice(S).filter(p => p.clan)) || byRole(S, 'mayor');
+    for (let k = 0; k < n; k++) { const c = v[Math.floor(R(S) * v.length)]; c.anger = cl(c.anger + 0.2); c.trust = cl(c.trust - 0.1); c.mem = cl(c.mem + 0.1); } if (clan) clan.wealth += n * 2;
+    news(S, 'TOWN', 3, `${n * 100} families in Ilog and Palengke lose homes at a tax-delinquency auction`, `The lots sold for a fraction of their value${clan && clan.clan ? ` to a firm whose directors include relatives of the ${clan.clan} family` : ''}. Most owners said they could not pay the new property bills.`, { loc: DCENTER[4], src: 'rpvara' }); }
+}
+function fiscMonth(S) {
+  const E = S.ec, b = burden(S), tot = E.tax + E.levy + E.fees + E.prop;
+  for (const c of S.cit) { const x = b[c.cls] - 0.13; if (x > 0) c.anger = cl(c.anger + x * 0.05); if (c.cls === 0 && b[0] > b[2] + 0.04) c.trust = cl(c.trust - 0.002); }
+  if (tot > 0.24) { E.evasion = cl(E.evasion + (tot - 0.24) * 0.04); E.smes = Math.max(25, E.smes * (1 - (tot - 0.24) * 0.03)); }
+  if (Math.max(b[0], b[1]) > 0.17 && S.day - S.fisc.lastRevolt > 500 && ch(S, 0.06)) { S.fisc.lastRevolt = S.day; const poor = b[0] >= b[1];
+    for (const c of S.cit) if (poor ? c.cls === 0 : c.cls === 1) { c.anger = cl(c.anger + 0.06); c.aware = cl(c.aware + 0.03); }
+    news(S, 'PROTEST', 4, poor ? `Vendors, tricycle drivers and sari-sari owners strike against new fees` : `Homeowners march on the assessor's office over property tax bills`, poor ? `The Palengke closed for a day. "We pay fees every morning before we sell a single egg," said a fish vendor. "The families in Burol pay less than we do."` : `Teachers, nurses and clerks say their tax is withheld from every payslip while the town's largest landowners settle for amnesties.`, { loc: poor ? locOf(S.civic.market) : locOf(S.civic.hall), src: poor ? 'train' : 'rpvara' }); }
+}
+function fiscView(S) { const E = S.ec; burden(S);
+  return { loans: S.loans.slice(-10).reverse(), total: loanTotal(S) + E.debt, loanBal: loanTotal(S), due: E.loanDue || 0, service: E.debtService || 0, arrears: E.arrears || 0, burden: E.burden, fees: E.fees, prop: E.prop, levy: E.levy, tax: E.tax, exempt: E.exempt, evasion: E.evasion, perRes: (loanTotal(S) + E.debt) * 1e6 / Math.max(1, S.cit.length * 100) }; }
+const FSCHEME = { loanpad: (S, sc, a) => [`Padded loan: the ${sc.extra.proj} cost ${peso(sc.amt)} more than comparable work`, `Auditors compared the ${peso(sc.extra.total)} project, funded by ${sc.extra.lender}, with similar works elsewhere. ${a} signed the loan; ${sc.firm} won the contract ${sc.extra.tied ? 'without bidding, a condition set by the lender' : 'as the only bidder'}. Residents will be repaying it until Year ${sc.extra.endY}.`] };
+Object.assign(EXPOSE, FSCHEME); SCHEME_NAME.loanpad = 'padded loan projects';
+
 const POPCAP = 1500;
 function houseCount(S) { let n = 0; for (let i = 0; i < N * N; i++) { const b = S.b[i]; if (b && b.k === 'house' && b.st === 'ok') n++; } return n; }
 function mkCit(S, d, age, o) {
@@ -1106,14 +1241,14 @@ function econInit(S) {
   S.ec = { gdp: 2400, growth: 0.04, tax: 0.12, levy: 0.06, evasion: 0.3, debt: 250, rate: 0.065, unemp: 0.1, infl: 0.04, cpi: 1, wage: 1, boost: 1,
     power: 1, outage: 0, outDays: 0, hunger: 0.16, health: [0.9, 0.75, 0.6, 0.35, 0.45], oop: 0.44, edu: 0.5, conf: 0.55, remit: 0, ofw: 0,
     smes: 95, farm: 55, deficit: false, revenue: 0, housing: 0.2, cool: {}, lastEx: [] , gdpY: 2400, nurse: 1, tfr: 2.6 };
-  S.inv = [];
+  S.inv = []; fiscInit(S);
 }
 function adults(S) { return S.cit.filter(c => c.age >= 18 && c.age < 65 && !c.away); }
 function econMonth(S) {
   const E = S.ec, LF = adults(S), lf = Math.max(1, LF.length);
   const invJobs = S.inv.filter(i => i.st === 'ok').reduce((a, i) => a + i.jobs, 0);
   const real = E.wage / E.cpi;
-  const demand = lf * 0.46 * (0.85 + 0.3 * S.services) * (1 - 1.6 * Math.max(0, E.tax + E.levy - 0.18)) * (0.8 + 0.25 * real) * (1 + E.remit * 0.004) * (1 - S.protest.share * 0.6) * (1 - E.outage * 0.25) * (S.lockdown ? 0.75 : 1);
+  const demand = lf * 0.46 * (0.85 + 0.3 * S.services) * (1 - 1.6 * Math.max(0, E.tax + E.levy + E.fees + E.prop * 0.5 - 0.2)) * (0.8 + 0.25 * real) * (1 + E.remit * 0.004) * (1 - S.protest.share * 0.6) * (1 - E.outage * 0.25) * (S.lockdown ? 0.75 : 1);
   if (!S.drought && !S.ash) E.farm = Math.min(50, E.farm + 0.2);
   E.smes += (demand - E.smes) * 0.06;
   const gov = 20 + S.budget / 60;
@@ -1183,10 +1318,12 @@ function econYear(S) {
   const E = S.ec, invGdp = S.inv.filter(i => i.st === 'ok').reduce((a, i) => a + i.jobs * 16 + i.cap * 0.05, 0);
   const gdp = E.farm * 7 * (1 + 0.2 * (S.services - 0.5)) + E.smes * 11 + (20 + S.budget / 60) * 9 + invGdp + E.remit * 10;
   E.growth = cl((gdp - E.gdpY) / E.gdpY, -0.25, 0.3); E.gdpY = gdp; E.gdp = gdp;
-  E.revenue = gdp * (E.tax + E.levy) * (1 - E.evasion) * 0.5;
-  const allot = 700 * (S.cit.length / 360), service = E.debt * E.rate;
-  E.debtService = service; E.debtRatio = service / Math.max(1, E.revenue + allot);
-  return Math.max(200, E.revenue + allot - service);
+  E.revenue = gdp * (E.tax + E.levy + E.fees * 0.8 + E.prop * (1 - 0.6 * E.exempt)) * (1 - E.evasion) * 0.5 * (1 - S.fisc.seized);
+  const allot = 700 * (S.cit.length / 360), service = E.debt * (E.rate + 0.05), loanDue = loanService(S), pre = E.revenue + allot - service;
+  const pay = Math.max(0, Math.min(loanDue, (pre - 200) * 0.5)); payLoans(S, pay, loanDue);
+  E.arrears += loanDue - pay; E.loanDue = loanDue; E.loanPaid = pay;
+  E.debtService = service; E.debtRatio = (service + loanDue) / Math.max(1, E.revenue + allot);
+  return Math.max(200, pre - pay);
 }
 function evalWhen(S, w) {
   const E = S.ec, m = byRole(S, 'mayor');
@@ -1244,7 +1381,8 @@ function step(S) {
   weather(S, c.doy); rollDisasters(S, c.doy); crisisStep(S);
   if (S.outbreak > 0) S.outbreak--; else if (ch(S, 0.00035)) { S.outbreak = 160; news(S, 'HEALTH', 4, `Outbreak declared: clinic overwhelmed by fever cases`, `The town declared a health emergency. Emergency procurement rules now allow purchases without public bidding.`, { loc: locOf(S.civic.clinic) }); for (const c2 of S.cit) c2.anger = cl(c2.anger + 0.04);  crisisVictims(S, ri(S, 0, 1), c2 => c2.age < 12 || c2.age > 65, 'illness'); startCrisis(S, 'epidemic', { sev: 0.5, len: 120 }); }
   if (S.cartel > 0) S.cartel--;
-  if (day % 30 === 0) econMonth(S);
+  if (day % 30 === 0) { econMonth(S); fiscMonth(S); }
+  if (S.loans.length) loansDaily(S);
   if (day % 30 === 15) faithMonth(S);
   if (S.ec.outage > 0.3 && ch(S, 0.05)) S.ec.outDays = 3; else if (S.ec.outDays) S.ec.outDays--;
   for (const s of S.susp) if (s.until === day) { const p = pol(S, s.id); if (p && p.status === 'susp') { p.status = 'office'; news(S, 'TOWN', 2, `${pname(p)} returns to office after suspension`, `Supporters welcomed ${pname(p)} with a marching band.`, { loc: locOf(S.civic.hall) }); } }
@@ -1332,11 +1470,12 @@ function restore(txt) {
   for (const c of S.cit) if (c.eff == null) c.eff = 0.5;
   if (S.ec.tfr == null) S.ec.tfr = 2.6;
   if (!S.faiths) initFaiths(S);
+  if (S.ec && S.ec.fees == null) fiscInit(S);
   if (!S.dis) { S.dis = []; for (const c of S.cit) c.help = 0.15 + hsh(c.id, 5) * 0.3; S.mutual = avg(S.cit, 'help'); }
   if (!S.perHouse) S.perHouse = S.cit.length / Math.max(1, houseCount(S));
   return S;
 }
-const ENGINE = 6;
+const ENGINE = 7;
 function minds(S) {
   const X = polX(S, null), clans = Object.keys(S.lrn).filter(k => !k.startsWith('p') && S.lrn[k].net && S.lrn[k].n > 0).map(k => { const b = S.lrn[k], o = fwd(b.net, X).o, q = {}; SKEYS.forEach((sk, i) => q[sk] = o[i]); const ks = Object.keys(b.tried || {});
     const best = ks.length ? ks.reduce((x, y) => q[x] > q[y] ? x : y) : null, worst = ks.length > 1 ? ks.reduce((x, y) => q[x] < q[y] ? x : y) : null;
@@ -1344,6 +1483,6 @@ function minds(S) {
   return { clans, street: cl(fwd(street(S), streetX(S)).o[0]), params: Object.values(S.lrn).filter(b => b.net).length * (12 * 10 + 10 + 10 * 14 + 14) + 55, belief: avg(S.cit, 'eff'), solo: Object.keys(S.lrn).filter(k => k.startsWith('p')).length };
 }
 function faithsView(S) { return { list: liveFaiths(S).map(f => ({ id: f.id, name: f.name, kind: FKIND[f.kind], n: members(S, f).length, tol: f.tol, zeal: f.zeal, col: f.col, bloc: f.bloc, leader: f.leader != null ? (S.cit.find(c => c.id === f.leader) || {}).first : null, exposed: f.exposed, born: f.born })).sort((a, b) => b.n - a.n), none: S.cit.filter(c => c.faith < 0).length, heat: Object.values(S.heat).reduce((a, b) => a + b, 0), law: S.flaw, total: S.faiths.length }; }
-const API = { disView, faithsView, minds, houseCount, snapshot, restore, ENGINE, SECT, ISSUES, N, TERM, YEAR, DAY_MIN, EPOCH, DISTRICTS, DCENTER, PARTIES, SOURCES, create, step, advance, gameNow, fmt, cal, peso, pname, ptitle, inOffice, byRole, indicators, nextElectionDay, bloc, idx, pol };
+const API = { fiscView, disView, faithsView, minds, houseCount, snapshot, restore, ENGINE, SECT, ISSUES, N, TERM, YEAR, DAY_MIN, EPOCH, DISTRICTS, DCENTER, PARTIES, SOURCES, create, step, advance, gameNow, fmt, cal, peso, pname, ptitle, inOffice, byRole, indicators, nextElectionDay, bloc, idx, pol };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.HP = API;
 })(this);
