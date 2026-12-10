@@ -175,25 +175,72 @@ function firm(S) { return pick(S, FIRMS); }
    plus a "boldness" score. Rewards: money that stays hidden pays off; exposure and jail punish.
    Heirs who continue a legacy inherit the playbook; heirs who break with it start clean.
    Citizens learn a belief that protest works (eff), from what happened the last time they marched. */
-const LR = 0.25;
-const SCHEME_NAME = { ghost_dike: 'ghost flood walls', insertion: 'budget insertions', pork_ngo: 'pork through fake NGOs', confi: 'confidential funds', ppe: 'overpriced outbreak supplies', laptops: 'overpriced laptops', healthfund: 'health-fund raids', pastillas: 'airport bribes', jueteng: 'jueteng protection', cartel: 'import cartels', fertilizer: 'fertilizer kickbacks', parking: 'overpriced buildings', broadband: 'broadband deals', permit: 'permit extortion' };
-function brainKey(p) { return p.clan || ('p' + p.id); }
-function brain(S, p) { const k = brainKey(p); return S.lrn[k] || (S.lrn[k] = { q: {}, bold: 0, n: 0 }); }
-function learn(S, p, k, r) {
-  if (!p) return; const b = brain(S, p);
-  if (k) { const q = b.q[k] || 0; b.q[k] = cl(q + LR * (r - q), -3, 3); }
-  b.bold = cl(b.bold + LR * 0.5 * (cl(r, -2, 2) - b.bold), -1.5, 1.5); b.n++;
+/* A small neural network, written from scratch: no library, plain + and * only, so every browser
+   computes the same numbers and every visitor sees the same lessons.
+   Politicians: one network per family (12 inputs -> 10 hidden -> 14 outputs, one per scheme type).
+   Inputs describe the situation: impunity, audit, press, Ombudsman, police, protest size, election
+   nearness, own fear and scandals, services, outbreak, who controls the council. Outputs estimate how
+   well each scheme will pay off right now. Trained online by gradient descent on what really happened.
+   Citizens: one shared "street" network (7 -> 6 -> 1) predicting whether a march would win anything. */
+const SKEYS = ['ghost_dike', 'insertion', 'pork_ngo', 'confi', 'ppe', 'laptops', 'healthfund', 'pastillas', 'jueteng', 'cartel', 'fertilizer', 'parking', 'broadband', 'permit'];
+const NLR = 0.06;
+const ssgn = a => a / (1 + (a < 0 ? -a : a));             // softsign activation
+const dssgn = a => { const d = 1 + (a < 0 ? -a : a); return 1 / (d * d); };
+function irand(seed) { let x = seed >>> 0; return () => { x = (Math.imul(x ^ (x >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0; x ^= x >>> 12; return (x >>> 0) / 4294967296; }; }
+function mkNet(nin, nh, nout, seed) {
+  const r = irand(seed), w = n => Array.from({ length: n }, () => (r() - 0.5) * 0.6);
+  return { nin, nh, nout, W1: w(nin * nh), b1: w(nh).map(v => v * 0.2), W2: w(nh * nout).map(v => v * 0.5), b2: new Array(nout).fill(0) };
 }
-function citLearn(S, r, who) { for (const c of S.cit) if (!who || who(c)) c.eff = cl(c.eff + 0.3 * (r - c.eff)); }
+function fwd(n, x) {
+  const a = new Array(n.nh), h = new Array(n.nh), o = new Array(n.nout);
+  for (let j = 0; j < n.nh; j++) { let s = n.b1[j]; for (let i = 0; i < n.nin; i++) s += n.W1[j * n.nin + i] * x[i]; a[j] = s; h[j] = ssgn(s); }
+  for (let k = 0; k < n.nout; k++) { let s = n.b2[k]; for (let j = 0; j < n.nh; j++) s += n.W2[k * n.nh + j] * h[j]; o[k] = s; }
+  return { a, h, o };
+}
+function train(n, x, k, target) {
+  const f = fwd(n, x), err = cl(target - f.o[k], -2, 2);
+  for (let j = 0; j < n.nh; j++) {
+    const g = err * n.W2[k * n.nh + j] * dssgn(f.a[j]);
+    n.W2[k * n.nh + j] += NLR * err * f.h[j];
+    n.b1[j] += NLR * g; for (let i = 0; i < n.nin; i++) n.W1[j * n.nin + i] += NLR * g * x[i];
+  }
+  n.b2[k] += NLR * err; return err;
+}
+const SCHEME_NAME = { ghost_dike: 'ghost flood walls', insertion: 'budget insertions', pork_ngo: 'pork through fake NGOs', confi: 'confidential funds', ppe: 'overpriced outbreak supplies', laptops: 'overpriced laptops', healthfund: 'health-fund raids', pastillas: 'airport bribes', jueteng: 'jueteng protection', cartel: 'import cartels', fertilizer: 'fertilizer kickbacks', parking: 'overpriced buildings', broadband: 'broadband deals', permit: 'permit extortion' };
+function polX(S, p) {
+  const toVote = (TERM - S.day % TERM) / TERM;
+  return [S.impunity, S.audit, S.press, S.ombud, S.police, S.protest.share, 1 - toVote, p ? p.fear : 0.1, p ? cl(p.known / 4) : 0, S.services, S.outbreak > 0 ? 1 : 0, councilControl(S) === 'reform' ? 1 : 0];
+}
+function boldness(S, p) { const q = qvals(S, p); let m = -9; for (const s of SCHEMES) if (s.role.includes(p.role) && (!s.need || s.need(S))) m = Math.max(m, q[SKEYS.indexOf(s.k)]); return m < -8 ? 1 : cl(1 + 0.5 * m, 0.35, 1.8); }
+function brainKey(p) { return p.clan || ('p' + p.id); }
+function brain(S, p) {
+  const k = brainKey(p); let b = S.lrn[k];
+  if (!b) b = S.lrn[k] = { n: 0, bold: 0 };
+  if (!b.net) { // new mind, or a lookup table from engine 3: distill the table into the network
+    b.net = mkNet(12, 10, SKEYS.length, (S.seed ^ (p.id * 2654435761)) >>> 0);
+    if (b.q) { const x = polX(S, p); for (let it = 0; it < 40; it++) for (const sk in b.q) train(b.net, x, SKEYS.indexOf(sk), b.q[sk]); delete b.q; }
+  }
+  return b;
+}
+function qvals(S, p, x) { return fwd(brain(S, p).net, x || polX(S, p)).o; }
+function learn(S, p, k, r, x) {
+  if (!p) return; const b = brain(S, p);
+  if (!k && p.lastSch) { k = p.lastSch.k; x = p.lastSch.x; }
+  if (k) { train(b.net, x || polX(S, p), SKEYS.indexOf(k), cl(r, -3, 3)); b.tried = b.tried || {}; b.tried[k] = 1; }
+  b.bold = cl(b.bold + 0.125 * (cl(r, -2, 2) - b.bold), -1.5, 1.5); b.n++;
+}
+function streetX(S) { const m = byRole(S, 'mayor'); return [S.police, S.press, m && bloc(m) === 'reform' ? 1 : 0, S.protest.share, S.impunity, cl((S.day - S.uprisingDay) / 3650), S.audit]; }
+function street(S) { if (!S.street) { S.street = mkNet(7, 6, 1, (S.seed ^ 0x51ee7) >>> 0); S.street.b2[0] = 0.5; } return S.street; } // starts undecided: 50%
+function citLearn(S, r, who) { train(street(S), streetX(S), 0, r); for (const c of S.cit) if (!who || who(c)) c.eff = cl(c.eff + 0.3 * (r - c.eff)); }
 function startScheme(S, p) {
   const opts = SCHEMES.filter(s => s.role.includes(p.role) && (!s.need || s.need(S)));
   if (!opts.length) return;
-  const bq = brain(S, p).q, wt = o => o.w * Math.exp(1.2 * (bq[o.k] || 0));
+  const x = polX(S, p), q = qvals(S, p, x), wt = o => o.w * cl(1 + q[SKEYS.indexOf(o.k)], 0.08, 3);
   let tot = opts.reduce((a, s) => a + wt(s), 0), r = R(S) * tot, s = opts[0];
   for (const o of opts) { r -= wt(o); if (r <= 0) { s = o; break; } }
   const kick = cl(0.10 + S.impunity * 0.3 + (R(S) - 0.5) * 0.06, 0.08, 0.45);
   const allies = inOffice(S).filter(q => q !== p && bloc(q) === 'trapo' && q.greed > 0.45 && ch(S, 0.5)).slice(0, 2);
-  const sc = { id: S.nid++, k: s.k, src: s.src, who: [p.id].concat(allies.map(a => a.id)), firm: firm(S), day: S.day, amt: 0, take: 0, found: false, sloppy: 1, loc: null, d: null, extra: {} };
+  p.lastSch = { k: s.k, x }; const sc = { id: S.nid++, x, k: s.k, src: s.src, who: [p.id].concat(allies.map(a => a.id)), firm: firm(S), day: S.day, amt: 0, take: 0, found: false, sloppy: 1, loc: null, d: null, extra: {} };
   const hall = locOf(S.civic.hall);
   switch (s.k) {
     case 'ghost_dike': {
@@ -301,7 +348,7 @@ function expose(S, sc, how) {
   const sev = cl(0.08 + sc.amt / 600 + (sc.k === 'confi' ? 0.05 : 0), 0.06, 0.32);
   news(S, 'EXPOSÉ', sev > 0.15 ? 5 : 4, h, b + ' ' + via + ' ' + pick(S, DENIALS).replace('{n}', accused[0] ? pname(accused[0]) : 'The mayor'), { loc: sc.loc, src: sc.src });
   shock(S, sev, sc.d);
-  for (const q of accused) { q.known++; q.cases++; learn(S, q, sc.k, -0.3 - S.ombud); }
+  for (const q of accused) { q.known++; q.cases++; learn(S, q, sc.k, -0.3 - S.ombud, sc.x); }
   if (sc.extra.ongoing) { if (sc.k === 'pastillas') S.flags.pastillas = 0; if (sc.k === 'jueteng') S.flags.jueteng = 0; sc.extra.ongoing = false; }
   if (sc.k === 'ghost_dike') { const dk = S.dikes[sc.extra.dike]; dk.exposed = true; S.mapVer++; }
   S.cases.push({ id: S.nid++, sc: sc.id, who: sc.who.slice(), stage: 'exposed', next: S.day + ri(S, 4, 20), firm: sc.firm });
@@ -466,8 +513,8 @@ function runElection(S) {
 
 /* ---------- Unrest ---------- */
 function stepUnrest(S) {
-  const prev = S.protest.share; let n = 0;
-  for (const c of S.cit) { if (c.age < 15 || c.away) continue; const eff = c.anger + prev * 0.35 + (c.act ? 0.1 : 0) + (c.eff - 0.5) * 0.15; if (eff > c.th) n++; }
+  const prev = S.protest.share; let n = 0; const sp = cl(fwd(street(S), streetX(S)).o[0]);
+  for (const c of S.cit) { if (c.age < 15 || c.away) continue; const eff = c.anger + prev * 0.35 + (c.act ? 0.1 : 0) + ((c.eff + sp) / 2 - 0.5) * 0.1; if (eff > c.th) n++; }
   const share = n / Math.max(1, S.cit.filter(c => c.age >= 15 && !c.away).length); S.protest.share = share;
   const lvl = share > 0.3 ? 3 : share > 0.15 ? 2 : share > 0.05 ? 1 : 0;
   if (lvl > S.protest.lvl) {
@@ -478,7 +525,7 @@ function stepUnrest(S) {
     if (lvl >= 1) govResponse(S, lvl);
   }
   if (lvl === 0 && S.protest.lvl >= 2) news(S, 'PROTEST', 2, `Protesters go home; organizers vow to return`, `"We will be back, and we will remember in the election," one organizer said as volunteers swept the plaza.`, { loc: locOf(S.civic.plaza) });
-  if (lvl >= 2) for (const c of S.cit) if (c.anger > 0.4) c.eff = cl(c.eff - 0.01); // protest fatigue: marching without results teaches doubt
+  if (lvl >= 2) for (const c of S.cit) if (c.anger > 0.4) c.eff = cl(c.eff - 0.004); // protest fatigue: marching without results teaches doubt
   S.protest.lvl = lvl; S.protest.days = lvl === 3 ? S.protest.days + 1 : 0;
   if (S.protest.days === 6 && S.day - S.uprisingDay > 2200 && S.day - (S.crackDay || -9999) > 700) uprising(S);
 }
@@ -625,10 +672,10 @@ function mkCit(S, d, age, o) {
 function playbook(S, y) {
   if (y % 2) return;
   const ks = Object.keys(S.lrn).filter(k => !k.startsWith('p') && S.lrn[k].n >= 4); if (!ks.length) return;
-  const k = ks.reduce((a, b) => S.lrn[a].n > S.lrn[b].n ? a : b), q = S.lrn[k].q, sk = Object.keys(q); if (sk.length < 2) return;
+  const k = ks.reduce((a, b) => S.lrn[a].n > S.lrn[b].n ? a : b), o = fwd(S.lrn[k].net, polX(S, null)).o, q = {}; SKEYS.forEach((sk, i) => q[sk] = o[i]); const sk = Object.keys(S.lrn[k].tried || {}); if (sk.length < 2) return;
   const best = sk.reduce((a, b) => q[a] > q[b] ? a : b), worst = sk.reduce((a, b) => q[a] < q[b] ? a : b);
   const eff = avg(S.cit, 'eff');
-  news(S, 'POLITICS', 2, `Analysis: the ${k} playbook has learned to favor ${SCHEME_NAME[best]}`, `After ${S.lrn[k].n} lessons, the family machine has drifted away from ${SCHEME_NAME[worst]}, which got its people caught. ${S.lrn[k].bold < -0.3 ? 'Insiders say the clan is lying low.' : S.lrn[k].bold > 0.3 ? 'Insiders say the clan has never felt bolder.' : ''} On the street, ${Math.round(eff * 100)}% of residents now believe protest changes anything.`, { hr: 10, loc: locOf(S.civic.hall) });
+  news(S, 'POLITICS', 2, `Analysis: the ${k} playbook has learned to favor ${SCHEME_NAME[best]}`, `After ${S.lrn[k].n} lessons, the family's neural playbook has drifted away from ${SCHEME_NAME[worst]}, which got its people caught.${S.lrn[k].bold < -0.3 ? ' Insiders say the clan is lying low.' : S.lrn[k].bold > 0.3 ? ' Insiders say the clan has never felt bolder.' : ''} On the street, ${Math.round(eff * 100)}% of residents now believe protest changes anything.`, { hr: 10, loc: locOf(S.civic.hall) });
 }
 function grow(S) {
   const E = S.ec, pop = S.cit.length;
@@ -893,7 +940,7 @@ function step(S) {
   // officials scheme
   for (const p of inOffice(S)) {
     const rw = { mayor: 1.4, vm: 0.9, coun: 0.75, eng: 1.1, treas: 0.9 }[p.role] || 0.5;
-    const pr = 0.0032 * Math.pow(p.greed, 1.6) * (0.35 + S.impunity) * (1 - 0.7 * p.fear) * rw * Math.exp(0.5 * brain(S, p).bold);
+    const pr = 0.0032 * Math.pow(p.greed, 1.6) * (0.35 + S.impunity) * (1 - 0.7 * p.fear) * rw * boldness(S, p);
     if (ch(S, pr)) startScheme(S, p);
   }
   // ongoing rackets keep paying
@@ -901,7 +948,7 @@ function step(S) {
   // exposure by audit / press
   for (const sc of S.schemes) {
     if (sc.found) continue;
-    const age = day - sc.day; if (age === 730) for (const id of sc.who) learn(S, pol(S, id), sc.k, cl(sc.take / 30, 0.2, 1.5));
+    const age = day - sc.day; if (age === 730) for (const id of sc.who) learn(S, pol(S, id), sc.k, cl(sc.take / 30, 0.2, 1.5), sc.x);
     if (age < 20) continue;
     const pr = 0.0011 * (0.25 + S.audit * 0.9 + S.press * 0.8) * sc.sloppy * (1 + sc.amt / 120) * (age > 1500 ? 0.4 : 1);
     if (ch(S, pr)) expose(S, sc, ch(S, S.audit / (S.audit + S.press)) ? 'audit' : 'press');
@@ -976,12 +1023,12 @@ function restore(txt) {
   if (!S.perHouse) S.perHouse = S.cit.length / Math.max(1, houseCount(S));
   return S;
 }
-const ENGINE = 3;
+const ENGINE = 4;
 function minds(S) {
-  const clans = Object.keys(S.lrn).filter(k => !k.startsWith('p')).map(k => { const b = S.lrn[k], ks = Object.keys(b.q);
-    const best = ks.length ? ks.reduce((x, y) => b.q[x] > b.q[y] ? x : y) : null, worst = ks.length > 1 ? ks.reduce((x, y) => b.q[x] < b.q[y] ? x : y) : null;
+  const X = polX(S, null), clans = Object.keys(S.lrn).filter(k => !k.startsWith('p') && S.lrn[k].net && S.lrn[k].n > 0).map(k => { const b = S.lrn[k], o = fwd(b.net, X).o, q = {}; SKEYS.forEach((sk, i) => q[sk] = o[i]); const ks = Object.keys(b.tried || {});
+    const best = ks.length ? ks.reduce((x, y) => q[x] > q[y] ? x : y) : null, worst = ks.length > 1 ? ks.reduce((x, y) => q[x] < q[y] ? x : y) : null;
     return { clan: k, n: b.n, bold: b.bold, best: best && SCHEME_NAME[best], worst: worst && SCHEME_NAME[worst] }; });
-  return { clans, belief: avg(S.cit, 'eff'), solo: Object.keys(S.lrn).filter(k => k.startsWith('p')).length };
+  return { clans, street: cl(fwd(street(S), streetX(S)).o[0]), params: Object.values(S.lrn).filter(b => b.net).length * (12 * 10 + 10 + 10 * 14 + 14) + 55, belief: avg(S.cit, 'eff'), solo: Object.keys(S.lrn).filter(k => k.startsWith('p')).length };
 }
 const API = { minds, houseCount, snapshot, restore, ENGINE, SECT, ISSUES, N, TERM, YEAR, DAY_MIN, EPOCH, DISTRICTS, DCENTER, PARTIES, SOURCES, create, step, advance, gameNow, fmt, cal, peso, pname, ptitle, inOffice, byRole, indicators, nextElectionDay, bloc, idx, pol };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.HP = API;
