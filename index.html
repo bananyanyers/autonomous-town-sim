@@ -134,7 +134,7 @@ footer{padding:16px max(3vw,16px) 28px;color:var(--mute);font-size:13px}
 </section>
 <section class="band econ">
   <div><h2>Who pays the taxes</h2><p class="d">Share of income each class pays in town taxes and fees. Sales levies and daily fees fall hardest on the poor; exemptions and evasion protect the rich.</p><div id="taxes"></div></div>
-  <div><h2>What the town owes</h2><p class="d">Infrastructure loans must be repaid with interest. When payments crowd out the budget, the council raises taxes, often on those least able to pay. Missed payments bring penalties or seized collateral.</p><div id="debt"></div></div>
+  <div><h2>What the town owes</h2><p class="d">Infrastructure loans must be repaid with interest. When payments crowd out the budget, the council raises taxes, often on those least able to pay. Nobody bails the town out: missed payments compound, lenders seize collateral, and defaults can last for decades.</p><div id="debt"></div></div>
   <div><h2>Loans and what they built</h2><p class="d">Each loan, its lender, and whether the project works. Padded projects cost more and often fail, but are still paid for.</p><ul class="chron" id="loans"></ul></div>
 </section>
 <section class="band econ">
@@ -240,7 +240,7 @@ function renderPanels() {
   const bud = Math.max(1, S.budget), pay = FV2.due + FV2.service;
   $('debt').innerHTML = gbar('Total debt', Math.min(1, FV2.total / (bud * 4)), FV2.total > bud * 3 ? '#c0392b' : '#7a5c9e', HP.peso(FV2.total)) + gbar('Owed per resident', Math.min(1, FV2.perRes / 60000), '#7a5c9e', '₱' + Math.round(FV2.perRes).toLocaleString('en-US')) +
     gbar('Budget spent on debt this year', Math.min(1, pay / bud), pay / bud > 0.2 ? '#c0392b' : '#2f6fd6', pc(pay / bud)) + gbar('Missed payments', Math.min(1, FV2.arrears / (bud * 0.5)), '#c0392b', HP.peso(FV2.arrears)) +
-    `<p class="d" style="margin-top:8px">The law caps debt payments at 20% of regular income. ${S.loans.some(l => l.seized) ? 'A foreign lender now collects some of the town\'s revenue as collateral.' : ''}</p>`;
+    `<p class="d" style="margin-top:8px">${FV2.arrears > 0.5 ? '<b>The town is in default.</b> Unpaid amounts grow 12% a year. ' : ''}The law caps debt payments at 20% of regular income; nothing in Heils Pippin enforces it. ${S.loans.some(l => l.seized) ? 'A foreign lender now collects some of the town\'s revenue as collateral.' : ''}</p>`;
   const LST = { build: 'being built', ok: 'working', idle: 'does not work', paid: 'paid off' };
   $('loans').innerHTML = FV2.loans.map(l => `<li><b>${esc(l.name)}</b>: ${HP.peso(l.amt)} from ${esc(l.lender)} at ${(l.rate * 100).toFixed(1)}% · ${l.broken && l.st === 'paid' ? 'Never worked; paid off' : LST[l.st]}${l.seized ? ', collateral seized' : ''}${l.st !== 'paid' ? `, ${HP.peso(l.bal)} left to Year ${l.y0 + l.term}` : ''}.</li>`).join('') || '<li>No loans yet.</li>';
   const DV = HP.disView(S), dl = DV.recent, dsum = k => S.dis.reduce((a, d) => a + d[k], 0), dn = S.dis.reduce((a, d) => a + d.need, 0) || 1;
