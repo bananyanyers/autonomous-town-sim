@@ -19,6 +19,10 @@ Heils Pippin is an autonomous, observer-only simulation of a fictional river tow
 | `tools/headless.js` | Runs many worlds in Node to check balance |
 | `SEED_PROMPT.md` | A reusable prompt to build your own town from scratch |
 
+## Pippin TV (story scenes)
+
+`newscam.js` turns every Herald story into a "news photo" when it is opened. It builds a small voxel scene of the event (flood, typhoon, protest, courtroom, hearing, kickback cash, ghost project, crime scene, wake, polling precinct, church, cult compound, police siege, market, AI data center, clinic queue, classroom, polluted river or town hall), renders it at 256×144 and scales it up with hard pixels. A broadcast overlay sits on top: the channel bug, a LIVE or BREAKING tag, the headline chyron, and a "Real-life parallel" card linking the real news report the event is patterned on. Stories involving death or abuse are blurred, with a notice. No real photographs are used; every scene is drawn from blocks, and the overlay says so. To add a scene, add a case in `build()` and a rule in `pickScene()`.
+
 ## How "anyone can visit and see the same world" works
 
 The design is **deterministic replay** (the idea behind lockstep multiplayer games):

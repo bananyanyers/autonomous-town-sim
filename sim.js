@@ -27,6 +27,9 @@ const NGOS = ['Pippin Kalinga Foundation','Sagip Magsasaka Inc.','Bayanihan Para
 
 /* Sources: patterns the town's schemes are drawn from (all verified in research). */
 const SOURCES = {
+  typhoon: { t: 'Typhoon Kalmaegi floods trap survivors on roofs; dozens dead (Al Jazeera, Nov 2025)', u: 'https://www.aljazeera.com/news/2025/11/4/typhoon-kalmaegi-flooding-kills-more-than-40-in-the-philippines' },
+  pressKill: { t: 'Radio journalist shot dead by motorcycle-riding gunmen (CPJ, July 2025)', u: 'https://cpj.org/2025/07/radio-journalist-erwin-labitad-segovia-shot-dead-in-the-philippines/' },
+  hospital: { t: 'Public hospital ER at two to three times capacity (Philstar, 2025)', u: 'https://www.philstar.com/headlines/2025/03/28/2431761/critical-overcapacity-pgh-overwhelmed-patient-load-doubles-er' },
   incvote: { t: 'Iglesia ni Cristo and bloc voting in Philippine elections', u: 'https://en.wikipedia.org/wiki/Iglesia_ni_Cristo_and_Philippine_elections' },
   socorro: { t: 'Philippines "doomsday cult" accused of child abuse, forced marriage (Al Jazeera, 2023)', u: 'https://www.aljazeera.com/news/2023/9/19/philippines-doomsday-cult-accused-of-child-sex-abuse' },
   kojc: { t: 'Police siege and surrender at a Davao megachurch compound (2024)', u: 'https://en.wikipedia.org/wiki/Arrest_of_Apollo_Quiboloy' },
@@ -929,6 +932,7 @@ function violence(S) {
 
 /* ---------- Economy, investors, world problems ---------- */
 const ISSUES = (typeof module !== 'undefined' && module.exports) ? (function () { try { return require('./data/issues.js'); } catch (e) { return []; } })() : (root.HP_ISSUES || []);
+for (const is of ISSUES) if (is.src) SOURCES['x_' + is.id] = is.src; // register every issue's source up front
 const INVESTORS = [['Synthetica Holdings', 'dc'], ['NeuralForge Manufacturing', 'plant'], ['Lumen Data Centers', 'dc'], ['Ka-Bot BPO Solutions', 'bpo'], ['Aurora Agritech AI', 'plant'], ['Datastream Pacific', 'dc'], ['Helix Semiconductor', 'plant'], ['Cognita Voice AI', 'bpo'], ['OrbitPay Fintech', 'bpo'], ['Tidewater Robotics', 'plant']];
 const SECT = { dc: { jobs: [2, 4], power: 0.09, cap: [300, 900], label: 'AI data center' }, bpo: { jobs: [8, 15], power: 0.02, cap: [60, 200], label: 'AI-assisted call center' }, plant: { jobs: [5, 12], power: 0.045, cap: [150, 500], label: 'automated factory' } };
 const hsh = (a, b) => { const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return x - Math.floor(x); };

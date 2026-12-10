@@ -54,6 +54,22 @@ button{font:inherit;color:inherit}
 .k{font-size:13px;color:var(--mute);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .tag{font-weight:800;color:#fff;background:#555;padding:1px 6px;border-radius:3px;font-size:12px}
 .t-EXPOSÉ,.t-CRIME{background:var(--red)}.t-COURT,.t-INQUIRY{background:#6b3fa0}.t-PROTEST{background:#c0392b}.t-ELECTION{background:var(--blu)}.t-WEATHER{background:#1f7a8c}.t-OBITUARY{background:#222}.t-COUNCIL,.t-POLITICS{background:var(--org)}.t-ECONOMY,.t-MARKET{background:#0d7a5f}.t-ENVIRONMENT{background:#4d7c2a}.t-HEALTH,.t-SCHOOLS{background:#b0306a}.t-FAITH{background:#7a5c9e}
+.tv{position:relative;margin:4px 0 12px;border-radius:4px;overflow:hidden;background:#111;aspect-ratio:16/9}
+.tvcanvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+.tvfallback{background:repeating-linear-gradient(45deg,#2a2d34 0 12px,#33363e 12px 24px)}
+.tv.blur .tvcanvas{filter:blur(7px) saturate(.7);transform:scale(1.06)}
+.tvbug{position:absolute;top:8px;left:8px;font:700 11px Oswald,Impact,sans-serif;letter-spacing:.08em;color:#fff;background:rgba(0,0,0,.55);padding:2px 6px;border-left:3px solid var(--red)}
+.tvlive{position:absolute;top:8px;right:8px;font:700 11px Oswald,Impact,sans-serif;color:#fff;background:var(--red);padding:2px 6px;animation:tvp 1.6s infinite}
+@keyframes tvp{50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.tvlive{animation:none}}
+.tvwarn{position:absolute;top:50%;left:50%;transform:translate(-50%,-60%);background:rgba(0,0,0,.72);color:#fff;font-size:13px;padding:6px 10px;border-radius:3px;text-align:center;max-width:80%}
+.tvchyron{position:absolute;left:0;right:0;bottom:22px;display:flex;align-items:stretch;background:rgba(255,255,255,.94);font-size:12px;line-height:1.25}
+.tvchyron b{flex-shrink:0;white-space:nowrap;background:var(--red);color:#fff;padding:5px 7px;font:700 11px Oswald,Impact,sans-serif;display:flex;align-items:center}
+.tvchyron span{padding:5px 8px;color:#111;font-weight:600;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.tvnote{position:absolute;left:0;right:0;bottom:0;height:22px;background:#111;color:#bbb;font-size:10.5px;padding:4px 8px}
+.tvreal{position:absolute;top:34px;right:8px;max-width:40%;background:rgba(17,17,17,.82);color:#fff;font-size:10.5px;line-height:1.25;padding:4px 7px;border-left:3px solid #ffcc00;text-decoration:none}
+.tvreal small{display:block;color:#ffcc00;font-size:9.5px;text-transform:uppercase;letter-spacing:.06em}
+.tvreal:hover,.tvreal:focus{background:#000}
 .n h3{font-size:19px;margin-top:4px}.lead h3{font-size:28px}.n.new h3::before{content:"NEW ";color:var(--red)}
 .n .body{display:none;margin:8px 0 0;font-size:15px}.n.open .body{display:block}
 .n .src{font-size:13px;margin-top:8px;color:var(--mute)}.n .src a{color:inherit}
@@ -131,6 +147,7 @@ footer{padding:16px max(3vw,16px) 28px;color:var(--mute);font-size:13px}
 <script src="sim.js"></script>
 <script src="snapshot.js" onerror="void 0"></script>
 <script src="three.min.js"></script>
+<script src="newscam.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -160,6 +177,7 @@ function renderFeed() {
   const rest = vis.filter(n => n !== lead).slice(0, shown);
   $('feed').innerHTML = (lead ? storyHTML(lead, true) : '') + rest.map(n => storyHTML(n)).join('') +
     (vis.length > shown + 1 ? `<button class="more" id="more">Older stories (${vis.length - shown - 1} more)</button>` : (vis.length ? '' : '<p class="k" style="padding:16px 0">No stories in this section yet.</p>'));
+  if (window.NewsCam) { const o = openId != null && $('feed').querySelector(`.n.open[data-id="${openId}"] .body`); if (o) NewsCam.adopt(o); else NewsCam.hide(); }
 }
 function openStory(el) {
   const id = +el.dataset.id, n = S.news.find(x => x.id === id); if (!n) return;
@@ -167,6 +185,7 @@ function openStory(el) {
   for (const a of $('feed').querySelectorAll('.n.open')) if (a !== el) a.classList.remove('open');
   el.classList.toggle('open', openId === id);
   if (n.loc && openId === id) focusOn(n.loc, 14);
+  if (window.NewsCam) { if (openId === id) NewsCam.show(el.querySelector('.body'), n, HP); else NewsCam.hide(); }
 }
 $('feed').addEventListener('click', e => { if (e.target.id === 'more') { shown += 40; renderFeed(); return; } if (e.target.closest('a')) return; const el = e.target.closest('.n'); if (el) openStory(el); });
 $('feed').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('n')) { e.preventDefault(); openStory(e.target); } });
