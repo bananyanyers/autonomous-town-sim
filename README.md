@@ -76,6 +76,8 @@ New *kinds* of schemes (with their own exposé, inquiry and trial chain) live in
 - **Justice** runs as exposé → council inquiry (often whitewashed by allies) → Ombudsman → years-long trial. Conviction odds are low and lower for big fish. Contractors can turn witness. Every acquittal raises impunity; every conviction lowers it and frightens peers.
 - **Citizens** (each agent stands for about 100 residents) have class, district, anger, trust, memory, awareness, susceptibility to vote buying and a protest threshold. Protests spread by a threshold cascade: plaza rally → mass march → People Power, which can oust the mayor or end in a crackdown.
 - **Life and death.** People age, have children, and die of old age, illness, floods, crime or hired killings. Children inherit their parents' memory, loyalties and grudges, and a child of a murdered activist may run for office or take revenge. Politicians' heirs either continue the family legacy or break with it publicly.
+- **Self-learning agents (engine 3).** Each political family keeps a learned playbook, a value for every scheme type plus a boldness score, updated by reinforcement learning (a tabular Q-learning-style update). Schemes that stay hidden for two years pay off. Exposure is punished, more so when the Ombudsman is strong, and jail or ouster is punished hardest. Heirs who continue a legacy inherit the playbook; heirs who break with it start clean. Citizens learn whether protest works from how the last march ended: concessions raise that belief, while crackdowns and long marches with no result lower it, and children inherit half of it. Learning uses the shared seed, so every visitor sees the same lessons. A yearly "playbook" analysis story reports what the dominant clan has learned.
+- **Population growth (engine 3).** Births follow a fertility rate that falls as education rises and prices and hunger bite. Jobs pull migrants in and joblessness pushes them out. New homes follow population, and when lots run out the town sprawls onto rice land, costing farm jobs. Booms can overshoot into unemployment and hunger, then shrink back. The town is capped at 150,000 residents (1,500 agents) to keep page loads fast.
 - **Elections every six game years.** Dynasties field relatives when term limits bite. There is vote buying and ayuda, reform slates grow with public anger, and celebrity and mystery candidates appear.
 - **Economy.** Taxes and a regressive sales levy (raised when budgets run short), evasion by the rich, prices versus wages, jobs (farms, shops, government, investors), unemployment, hunger, debt and debt service, overseas work and remittances, nurse emigration, and education quality passed to the next generation.
 - **Uneven healthcare.** Access to care differs by district and class. Poor residents far from care die younger.
@@ -85,6 +87,14 @@ New *kinds* of schemes (with their own exposé, inquiry and trial chain) live in
 ## Research the patterns draw from
 
 All sources are listed in-page under "Sources and method" and on each story. The corruption patterns come from the 2025 flood-control scandal, the PDAF pork-barrel scam, OVP confidential-fund receipts, Pharmally, the DepEd laptops, the PhilHealth fund transfer, the "pastillas" scheme, the Bamban POGO mayor, the Estrada jueteng plunder case, the sugar import probe, the Makati parking building, and the NBN-ZTE and fertilizer fund scandals. Social and economic patterns come from PIDS (TRAIN taxes, out-of-pocket health costs, dynasties), SWS hunger surveys, the World Bank on learning poverty, DOE power rates, BSP/PSA FDI data, DHSUD housing, CPJ on red-tagging, Greenpeace on sachets, reporting on scam hubs and data centers, and the ICC case on drug-war killings. Many of the underlying reports are allegations, not convictions. The town and everyone in it are fictional.
+
+## Learning libraries, if you want to go further
+
+The built-in learner is a few dozen lines, has no dependencies and is deterministic, so every visitor sees the same lessons. For richer learning:
+- [REINFORCEjs](https://cs.stanford.edu/people/karpathy/reinforcejs/) (Karpathy): tabular TD, Q-learning, SARSA and Deep Q-Networks in plain JavaScript. It is the closest drop-in for agents with small state spaces.
+- [RL.ts](https://github.com/StoneT2000/rl-ts) and [ReImproveJS](https://github.com/fjrdomingues/ReImproveJS): deep RL on TensorFlow.js, with WebGL acceleration.
+
+Deep RL in the browser is not bit-for-bit reproducible across GPUs. Train offline in Node, then ship the learned weights as data, the same way `snapshot.js` ships state.
 
 ## Roadmap ideas
 

@@ -22,6 +22,8 @@ Keep a source list with URLs. Cite only what the searches actually returned. Fic
 - *Justice:* exposure through audit, press, disasters, whistleblowers and rivals, then inquiry, prosecution and trial. Low conviction odds, lowest for big fish. Acquittals raise impunity.
 - *Citizens:* class, district, age, job, anger, trust, memory, awareness and vote-buying susceptibility. A threshold-cascade protest model escalates rally → mass march → uprising, which can oust the mayor or end in a crackdown.
 - *Life cycle:* birth, aging, natural and unnatural death (disaster, untreated illness, crime, assassination, revenge). Children inherit their parents' memory, loyalties and grudges. Heirs continue or renounce a family's legacy.
+- *Learning:* politicians (per family) and citizens learn from outcomes with a seeded reinforcement-learning update. Hidden schemes are rewarded and exposure or jail is punished; protest wins raise citizens' belief that marching works, while crackdowns and fatigue lower it. Heirs inherit or reject the lessons.
+- *Population:* births tied to a fertility rate that falls with education, migration pulled by jobs, and housing growth that sprawls onto farmland. Cap the agent count to keep replay fast.
 - *Economy:* taxes, regressive levies and evasion, jobs by sector, prices and wages, hunger, debt, migration and remittances, uneven healthcare.
 - *Foreign AI investors:* they enter when confidence is high, leave after scandal, extortion or unrest, and bring both jobs and side effects.
 

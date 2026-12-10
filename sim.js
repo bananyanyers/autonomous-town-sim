@@ -135,8 +135,9 @@ function mkCitizens(S) {
     const cls = d === 0 ? 2 : d === 4 || d === 3 ? 0 : (ch(S, 0.5) ? 1 : 0);
     S.cit.push({ id: S.nid++, first: pick(S, FIRST), fam: pick(S, SUR), age: ri(S, 0, 78), gen: 0, pname: null, grudge: null, job: k < 6 ? 'press' : null, d, cls, anger: 0.15 + R(S) * 0.15, trust: 0.45 + R(S) * 0.2, mem: 0,
       aware: cl([0.25, 0.5, 0.75][cls] + (R(S) - 0.5) * 0.4), buy: cl([0.7, 0.35, 0.1][cls] + (R(S) - 0.5) * 0.3),
-      th: cl(0.45 + R(S) * 0.5), act: ch(S, 0.06), loyal: ch(S, 0.25) ? pick(S, CLANS).fam : null, bought: null, home: -1 });
+      th: cl(0.45 + R(S) * 0.5), act: ch(S, 0.06), loyal: ch(S, 0.25) ? pick(S, CLANS).fam : null, bought: null, home: -1, eff: 0.5 });
   }
+  S.perHouse = S.cit.length / houseCount(S);
 }
 
 /* ---------- News ---------- */
@@ -169,11 +170,27 @@ const SCHEMES = [
   { k: 'permit', role: ['mayor', 'vm', 'eng'], w: 2.2, src: 'fdi', need: S => S.inv && S.inv.some(i => i.st !== 'gone') }
 ];
 function firm(S) { return pick(S, FIRMS); }
+/* ---------- Self-learning agents (tabular reinforcement learning, Q-learning style) ----------
+   Each clan (or independent official) keeps a playbook: a learned value for every scheme type,
+   plus a "boldness" score. Rewards: money that stays hidden pays off; exposure and jail punish.
+   Heirs who continue a legacy inherit the playbook; heirs who break with it start clean.
+   Citizens learn a belief that protest works (eff), from what happened the last time they marched. */
+const LR = 0.25;
+const SCHEME_NAME = { ghost_dike: 'ghost flood walls', insertion: 'budget insertions', pork_ngo: 'pork through fake NGOs', confi: 'confidential funds', ppe: 'overpriced outbreak supplies', laptops: 'overpriced laptops', healthfund: 'health-fund raids', pastillas: 'airport bribes', jueteng: 'jueteng protection', cartel: 'import cartels', fertilizer: 'fertilizer kickbacks', parking: 'overpriced buildings', broadband: 'broadband deals', permit: 'permit extortion' };
+function brainKey(p) { return p.clan || ('p' + p.id); }
+function brain(S, p) { const k = brainKey(p); return S.lrn[k] || (S.lrn[k] = { q: {}, bold: 0, n: 0 }); }
+function learn(S, p, k, r) {
+  if (!p) return; const b = brain(S, p);
+  if (k) { const q = b.q[k] || 0; b.q[k] = cl(q + LR * (r - q), -3, 3); }
+  b.bold = cl(b.bold + LR * 0.5 * (cl(r, -2, 2) - b.bold), -1.5, 1.5); b.n++;
+}
+function citLearn(S, r, who) { for (const c of S.cit) if (!who || who(c)) c.eff = cl(c.eff + 0.3 * (r - c.eff)); }
 function startScheme(S, p) {
   const opts = SCHEMES.filter(s => s.role.includes(p.role) && (!s.need || s.need(S)));
   if (!opts.length) return;
-  let tot = opts.reduce((a, s) => a + s.w, 0), r = R(S) * tot, s = opts[0];
-  for (const o of opts) { r -= o.w; if (r <= 0) { s = o; break; } }
+  const bq = brain(S, p).q, wt = o => o.w * Math.exp(1.2 * (bq[o.k] || 0));
+  let tot = opts.reduce((a, s) => a + wt(s), 0), r = R(S) * tot, s = opts[0];
+  for (const o of opts) { r -= wt(o); if (r <= 0) { s = o; break; } }
   const kick = cl(0.10 + S.impunity * 0.3 + (R(S) - 0.5) * 0.06, 0.08, 0.45);
   const allies = inOffice(S).filter(q => q !== p && bloc(q) === 'trapo' && q.greed > 0.45 && ch(S, 0.5)).slice(0, 2);
   const sc = { id: S.nid++, k: s.k, src: s.src, who: [p.id].concat(allies.map(a => a.id)), firm: firm(S), day: S.day, amt: 0, take: 0, found: false, sloppy: 1, loc: null, d: null, extra: {} };
@@ -284,7 +301,7 @@ function expose(S, sc, how) {
   const sev = cl(0.08 + sc.amt / 600 + (sc.k === 'confi' ? 0.05 : 0), 0.06, 0.32);
   news(S, 'EXPOSÉ', sev > 0.15 ? 5 : 4, h, b + ' ' + via + ' ' + pick(S, DENIALS).replace('{n}', accused[0] ? pname(accused[0]) : 'The mayor'), { loc: sc.loc, src: sc.src });
   shock(S, sev, sc.d);
-  for (const q of accused) { q.known++; q.cases++; }
+  for (const q of accused) { q.known++; q.cases++; learn(S, q, sc.k, -0.3 - S.ombud); }
   if (sc.extra.ongoing) { if (sc.k === 'pastillas') S.flags.pastillas = 0; if (sc.k === 'jueteng') S.flags.jueteng = 0; sc.extra.ongoing = false; }
   if (sc.k === 'ghost_dike') { const dk = S.dikes[sc.extra.dike]; dk.exposed = true; S.mapVer++; }
   S.cases.push({ id: S.nid++, sc: sc.id, who: sc.who.slice(), stage: 'exposed', next: S.day + ri(S, 4, 20), firm: sc.firm });
@@ -343,7 +360,7 @@ function stepCases(S) {
   }
 }
 function suspend(S, p) { p.status = 'susp'; if (p.role === 'mayor') { const vm = byRole(S, 'vm'); if (vm) news(S, 'TOWN', 2, `${pname(vm)} sworn in as acting mayor`, `${pname(vm)} takes over while ${pname(p)} serves a 90-day preventive suspension.`, { loc: locOf(S.civic.hall) }); } S.susp.push({ id: p.id, until: S.day + 90 }); }
-function jail(S, p) { const r = p.role; p.status = 'jail'; p.role = null; succeed(S, r, p); S.mapVer++; }
+function jail(S, p) { learn(S, p, null, -2); const r = p.role; p.status = 'jail'; p.role = null; succeed(S, r, p); S.mapVer++; }
 function succeed(S, role, gone) {
   if (role === 'mayor') { const vm = byRole(S, 'vm'); if (vm) { vm.role = 'mayor'; news(S, 'TOWN', 3, `${pname(vm)} becomes mayor of Heils Pippin`, `${pname(vm)} took the oath at the town hall steps after ${pname(gone)} left office.`, { loc: locOf(S.civic.hall) }); succeed(S, 'vm', vm); } }
   else if (role === 'vm') { const cs = inOffice(S).filter(p => p.role === 'coun').sort((a, b) => b.charisma - a.charisma); if (cs[0]) { cs[0].role = 'vm'; succeed(S, 'coun', cs[0]); } }
@@ -450,27 +467,28 @@ function runElection(S) {
 /* ---------- Unrest ---------- */
 function stepUnrest(S) {
   const prev = S.protest.share; let n = 0;
-  for (const c of S.cit) { if (c.age < 15 || c.away) continue; const eff = c.anger + prev * 0.35 + (c.act ? 0.1 : 0); if (eff > c.th) n++; }
+  for (const c of S.cit) { if (c.age < 15 || c.away) continue; const eff = c.anger + prev * 0.35 + (c.act ? 0.1 : 0) + (c.eff - 0.5) * 0.15; if (eff > c.th) n++; }
   const share = n / Math.max(1, S.cit.filter(c => c.age >= 15 && !c.away).length); S.protest.share = share;
   const lvl = share > 0.3 ? 3 : share > 0.15 ? 2 : share > 0.05 ? 1 : 0;
   if (lvl > S.protest.lvl) {
-    const plaza = locOf(S.civic.plaza), crowd = Math.round(share * 38000);
+    const plaza = locOf(S.civic.plaza), crowd = Math.round(share * S.cit.length * 105);
     if (lvl === 1) news(S, 'PROTEST', 3, `Rally at the plaza: ${crowd.toLocaleString('en-US')} demand accountability`, `Students, teachers and flood-hit families from Ilog marched to the town hall with placards reading "Ibalik ang pera" — return the money.`, { loc: plaza, src: 'march' });
     if (lvl === 2) news(S, 'PROTEST', 4, `"Bilyong Piso March": ${crowd.toLocaleString('en-US')} flood the streets of Heils Pippin`, `The largest protest in the town's history stretched from the plaza to the Palengke bridge. Church bells rang at noon. Organizers demand jail for "the big fish."`, { loc: plaza, src: 'march' });
     if (lvl === 3) news(S, 'PROTEST', 5, `PEOPLE POWER: crowds occupy the plaza for a third day`, `An estimated ${crowd.toLocaleString('en-US')} people refuse to leave the plaza. Shops have closed. Rumors swirl that the town police will not follow orders.`, { loc: plaza, src: 'march' });
     if (lvl >= 1) govResponse(S, lvl);
   }
   if (lvl === 0 && S.protest.lvl >= 2) news(S, 'PROTEST', 2, `Protesters go home; organizers vow to return`, `"We will be back, and we will remember in the election," one organizer said as volunteers swept the plaza.`, { loc: locOf(S.civic.plaza) });
+  if (lvl >= 2) for (const c of S.cit) if (c.anger > 0.4) c.eff = cl(c.eff - 0.01); // protest fatigue: marching without results teaches doubt
   S.protest.lvl = lvl; S.protest.days = lvl === 3 ? S.protest.days + 1 : 0;
   if (S.protest.days === 6 && S.day - S.uprisingDay > 2200 && S.day - (S.crackDay || -9999) > 700) uprising(S);
 }
 function govResponse(S, lvl) {
   const m = byRole(S, 'mayor'); if (!m) return;
-  if (bloc(m) === 'reform') { news(S, 'TOWN', 2, `Mayor ${pname(m)} joins protesters, opens contracts to public`, `The mayor posted every infrastructure contract online and invited marchers into the session hall.`, { loc: locOf(S.civic.hall) }); S.audit = cl(S.audit + 0.04); return; }
+  if (bloc(m) === 'reform') { news(S, 'TOWN', 2, `Mayor ${pname(m)} joins protesters, opens contracts to public`, `The mayor posted every infrastructure contract online and invited marchers into the session hall.`, { loc: locOf(S.civic.hall) }); S.audit = cl(S.audit + 0.04); citLearn(S, 0.9, c => c.anger > 0.4); return; }
   const r = R(S);
-  if (r < 0.35) { const e = byRole(S, 'eng'); if (e) { news(S, 'TOWN', 3, `Town engineer ${pname(e)} fired; mayor vows "full investigation"`, `${pname(m)} said the engineer "betrayed my trust." Critics call it sacrificing a small fish.`, { loc: locOf(S.civic.hall) }); e.status = 'jail'; e.role = null; appoint(S, 'eng'); for (const c of S.cit) c.anger = cl(c.anger - 0.04); } }
+  if (r < 0.35) { const e = byRole(S, 'eng'); if (e) { news(S, 'TOWN', 3, `Town engineer ${pname(e)} fired; mayor vows "full investigation"`, `${pname(m)} said the engineer "betrayed my trust." Critics call it sacrificing a small fish.`, { loc: locOf(S.civic.hall) }); e.status = 'jail'; e.role = null; appoint(S, 'eng'); for (const c of S.cit) c.anger = cl(c.anger - 0.04); citLearn(S, 0.6, c => c.anger > 0.4); } }
   else if (r < 0.65) { const ay = 15 + R(S) * 15; S.treasury -= ay; for (const c of S.cit) if (c.cls === 0) c.anger = cl(c.anger - 0.05 * (1 - c.aware)); news(S, 'TOWN', 2, `Mayor announces ${peso(ay)} emergency "ayuda" as protests grow`, `Rice packs bearing the mayor's initials were distributed in Ilog and Bukid.`, { loc: DCENTER[4] }); }
-  else { S.press = cl(S.press - 0.04); for (const c of S.cit) if (c.aware > 0.5) c.anger = cl(c.anger + 0.04); news(S, 'TOWN', 3, `Mayor ${pname(m)} calls protest leaders "paid destabilizers"; libel suit filed vs. Herald`, `Police set up checkpoints around the plaza. Press groups condemned the suit as harassment.`, { loc: locOf(S.civic.plaza) }); }
+  else { S.press = cl(S.press - 0.04); for (const c of S.cit) if (c.aware > 0.5) c.anger = cl(c.anger + 0.04); citLearn(S, 0.3, c => c.anger > 0.4); news(S, 'TOWN', 3, `Mayor ${pname(m)} calls protest leaders "paid destabilizers"; libel suit filed vs. Herald`, `Police set up checkpoints around the plaza. Press groups condemned the suit as harassment.`, { loc: locOf(S.civic.plaza) }); }
 }
 function uprising(S) {
   const m = byRole(S, 'mayor'); if (!m || bloc(m) === 'reform') return;
@@ -480,12 +498,12 @@ function uprising(S) {
     m.status = 'exile'; const role = m.role; m.role = null; succeed(S, role, m);
     S.audit = cl(S.audit + 0.15); S.press = cl(S.press + 0.12); S.ombud = cl(S.ombud + 0.1); S.impunity = cl(S.impunity - 0.22); S.police = cl(S.police - 0.1);
     for (const c of S.cit) { c.anger = cl(c.anger * 0.55); c.trust = cl(c.trust + 0.1); c.act = c.act || ch(S, 0.15); }
-    S.uprisingDay = S.day; S.uprisings++;
+    S.uprisingDay = S.day; S.uprisings++; citLearn(S, 1); learn(S, m, null, -2);
     for (const sc of S.schemes) if (!sc.found && ch(S, 0.35)) expose(S, sc, 'press');
   } else {
     news(S, 'PROTEST', 5, `Crackdown: police disperse plaza occupation; dozens arrested`, `Water cannons cleared the plaza overnight. ${pname(m)} declared a curfew "for public safety." Video of the dispersal spread across the province by morning.`, { loc: locOf(S.civic.plaza) });
     S.police = cl(S.police + 0.05); S.press = cl(S.press - 0.05); S.protest.share *= 0.4; S.crackDay = S.day;
-    for (const c of S.cit) { c.anger = cl(c.anger * 0.8 + (c.aware > 0.6 ? 0.08 : 0)); c.mem = cl(c.mem + 0.1); }
+    for (const c of S.cit) { c.anger = cl(c.anger * 0.8 + (c.aware > 0.6 ? 0.08 : 0)); c.mem = cl(c.mem + 0.1); } citLearn(S, 0.1, c => c.anger > 0.4); learn(S, m, null, 0.8);
   }
   S.protest.days = 0;
 }
@@ -558,13 +576,13 @@ function newYear(S, y) {
   S.hist.push({ y: y - 1, unemp: S.ec.unemp, infl: S.ec.infl, hunger: S.ec.hunger, gdp: S.ec.gdp, inv: S.inv.filter(i => i.st === 'ok').length, stolen: S.leakYear, anger: avg(S.cit, 'anger'), trust: avg(S.cit, 'trust'), imp: S.impunity, corr: S.leakYear / S.budget, aud: S.audit, press: S.press });
   S.budget = econYear(S); S.treasury = S.budget; S.healthFund += 22;
   news(S, 'BUDGET', 1, `Year ${y} budget of ${peso(S.budget)} signed`, `${S.leakYear > 0 ? `Watchdogs estimate ${peso(S.leakYear)} of last year's spending leaked to kickbacks and ghost projects.` : 'Watchdogs found no major leaks in last year\'s spending.'} The town's services rating is ${Math.round(S.services * 100)}/100.`, { hr: 9, loc: locOf(S.civic.hall) });
-  news(S, 'TOWN', 1, `Census: ${S.births} births, ${S.deaths} deaths in Year ${y - 1}`, `Heils Pippin's population model stands at ${(S.cit.length * 100).toLocaleString('en-US')} residents. ${S.killed ? S.killed + ' deaths were violent.' : 'No violent deaths were recorded.'}`, { hr: 8 });
-  S.hist[S.hist.length - 1].pop = S.cit.length; S.births = 0; S.deaths = 0; S.killed = 0;
-  for (const c of S.cit) c.age++;
+  news(S, 'TOWN', 1, `Census: ${S.births} births, ${S.deaths} deaths in Year ${y - 1}`, `Heils Pippin's population model stands at ${(S.cit.length * 100).toLocaleString('en-US')} residents. ${S.killed ? S.killed + ' deaths were violent.' : 'No violent deaths were recorded.'} Families average ${S.ec.tfr.toFixed(1)} children. ${S.migIn ? (S.migIn * 100).toLocaleString('en-US') + ' people moved in.' : ''}${S.migOut ? ' ' + (S.migOut * 100).toLocaleString('en-US') + ' moved away.' : ''}`, { hr: 8 });
+  S.hist[S.hist.length - 1].pop = S.cit.length; S.hist[S.hist.length - 1].tfr = S.ec.tfr; S.births = 0; S.deaths = 0; S.killed = 0; S.migIn = 0; S.migOut = 0;
+  grow(S); playbook(S, y);
+  for (const c of S.cit) { c.age++; c.eff += (0.5 - c.eff) * 0.15; }
   for (const p of S.pols) if (p.status !== 'dead') { p.age++; polYear(S, p); }
   S.leakYear = 0;
   for (let i = 0; i < N * N; i++) { const b = S.b[i]; if (b && b.k === 'house' && b.st === 'ruin' && ch(S, 0.5)) b.st = 'ok'; }
-  for (let k = 0; k < 3; k++) { const lot = emptyLot(S, pick(S, [2, 4, 4, 1])); if (lot >= 0) S.b[lot] = { k: 'house', v: S.D[lot] === 4 ? 0 : 1, w: 1, d: 1, st: 'ok', c: ri(S, 0, 5) }; }
   evolveOfficials(S); legislate(S);
   for (const dk of S.dikes) dk.q = cl(dk.q - 0.04);
   if (S.services > 0.5 && S.dikes.some(d => d.q < 0.3) && councilControl(S) === 'reform') { const dk = S.dikes.reduce((a, b) => a.q < b.q ? a : b); dk.q = 0.85; dk.ghost = false; dk.sign = false; news(S, 'TOWN', 2, `Rebuilt Ilog flood wall passes independent inspection`, `Engineers from the provincial university certified the segment. Residents painted the wall in murals.`, { loc: locOf(dk.tiles[2]) }); S.mapVer++; }
@@ -592,14 +610,51 @@ function newborn(S, par) {
   const c = { id: S.nid++, first: pick(S, FIRST), fam: par.fam, age: 0, gen: par.gen + 1, parent: par.id, pname: par.first + ' ' + par.fam, d: par.d,
     cls: ch(S, 0.8) ? par.cls : cl(par.cls + (S.services > 0.6 ? 1 : -1), 0, 2), anger: par.anger * 0.5, trust: par.trust, mem: par.mem * 0.6,
     aware: cl(par.aware * 0.5 + S.ec.edu * 0.4 + R(S) * 0.15), buy: cl(par.buy * 0.7 + R(S) * 0.2), th: cl(0.45 + R(S) * 0.5),
-    act: par.act && ch(S, 0.5), loyal: par.loyal && ch(S, 0.7) ? par.loyal : null, grudge: par.grudge, bought: null, home: -1, job: null };
+    act: par.act && ch(S, 0.5), loyal: par.loyal && ch(S, 0.7) ? par.loyal : null, grudge: par.grudge, bought: null, home: -1, job: null, eff: cl(par.eff * 0.7 + 0.15) };
   S.cit.push(c); S.births++; return c;
 }
+const POPCAP = 1500;
+function houseCount(S) { let n = 0; for (let i = 0; i < N * N; i++) { const b = S.b[i]; if (b && b.k === 'house' && b.st === 'ok') n++; } return n; }
+function mkCit(S, d, age, o) {
+  const cls = d === 0 ? 2 : d === 4 || d === 3 ? 0 : (ch(S, 0.5) ? 1 : 0);
+  const c = Object.assign({ id: S.nid++, first: pick(S, FIRST), fam: pick(S, SUR), age, gen: 0, pname: null, grudge: null, job: null, d, cls, anger: 0.2, trust: 0.45, mem: 0,
+    aware: cl([0.25, 0.5, 0.75][cls] + (R(S) - 0.5) * 0.4), buy: cl([0.7, 0.35, 0.1][cls] + (R(S) - 0.5) * 0.3), th: cl(0.45 + R(S) * 0.5), act: false, loyal: null, bought: null, home: -1, eff: 0.5 }, o || {});
+  S.cit.push(c); return c;
+}
+/* Town growth: new homes follow population; when lots run out the town sprawls onto farmland. */
+function playbook(S, y) {
+  if (y % 2) return;
+  const ks = Object.keys(S.lrn).filter(k => !k.startsWith('p') && S.lrn[k].n >= 4); if (!ks.length) return;
+  const k = ks.reduce((a, b) => S.lrn[a].n > S.lrn[b].n ? a : b), q = S.lrn[k].q, sk = Object.keys(q); if (sk.length < 2) return;
+  const best = sk.reduce((a, b) => q[a] > q[b] ? a : b), worst = sk.reduce((a, b) => q[a] < q[b] ? a : b);
+  const eff = avg(S.cit, 'eff');
+  news(S, 'POLITICS', 2, `Analysis: the ${k} playbook has learned to favor ${SCHEME_NAME[best]}`, `After ${S.lrn[k].n} lessons, the family machine has drifted away from ${SCHEME_NAME[worst]}, which got its people caught. ${S.lrn[k].bold < -0.3 ? 'Insiders say the clan is lying low.' : S.lrn[k].bold > 0.3 ? 'Insiders say the clan has never felt bolder.' : ''} On the street, ${Math.round(eff * 100)}% of residents now believe protest changes anything.`, { hr: 10, loc: locOf(S.civic.hall) });
+}
+function grow(S) {
+  const E = S.ec, pop = S.cit.length;
+  E.tfr += (cl(3.5 - 1.3 * E.edu - 0.4 * Math.max(0, S.prices - 1) - 0.3 * E.hunger, 1.6, 3.5) - E.tfr) * 0.15;
+  // migration: jobs pull families in, joblessness pushes them out
+  const pull = Math.round(pop * cl((0.09 - E.unemp) * 0.25 + (S.services - 0.5) * 0.02, -0.02, 0.03));
+  if (pull > 0 && pop < POPCAP) { for (let k = 0; k < pull; k++) mkCit(S, pick(S, [1, 2, 2, 3, 4, 4]), ri(S, 18, 40)); S.migIn += pull;
+    if (pull >= 6) news(S, 'TOWN', 2, `${(pull * 100).toLocaleString('en-US')} newcomers move to Heils Pippin for work`, `Boarding houses in Palengke are full. New arrivals say they followed relatives who found jobs ${S.inv.some(i => i.st === 'ok') ? 'at the AI-run plants' : 'in the market'}.`, { loc: DCENTER[2] }); }
+  else if (pull < 0) { const out = -pull; for (let k = 0; k < out; k++) { const c = S.cit.find(c => c.age > 20 && c.age < 45 && !c.away && hsh(c.id, S.day + k) < 0.3); if (c) S.cit.splice(S.cit.indexOf(c), 1); } S.migOut += out;
+    if (out >= 5) news(S, 'TOWN', 2, `${(out * 100).toLocaleString('en-US')} residents leave town as jobs dry up`, `Families packed jeepneys bound for the city. "There is nothing left here but tarpaulins," one father said.`, { loc: DCENTER[1] }); }
+  // housing
+  const need = Math.ceil(S.cit.length / S.perHouse) - houseCount(S); let built = 0, sprawl = 0;
+  for (let k = 0; k < Math.min(14, need); k++) {
+    const d = pick(S, [1, 2, 2, 3, 4, 4]); let lot = emptyLot(S, d);
+    if (lot < 0) { const c = []; for (let i = 0; i < N * N; i++) if (S.T[i] === 3 && !S.b[i] && S.D[i] !== 0 && [1, -1, N, -N].some(o => S.T[i + o] === 1 || S.T[i + o] === 5)) c.push(i); if (!c.length) break; lot = pick(S, c); S.T[lot] = 5; E.farm = Math.max(42, E.farm - 0.08); sprawl++; }
+    S.b[lot] = { k: 'house', v: S.D[lot] === 0 ? 2 : E.hunger > 0.25 || S.D[lot] === 4 ? 0 : 1, w: 1, d: 1, st: 'ok', c: ri(S, 0, 5) }; built++;
+  }
+  if (built) S.mapVer++;
+  if (sprawl >= 3) news(S, 'ENVIRONMENT', 2, `Subdivision eats ${sprawl} hectares of rice land`, `Farmers in Bukid sold their fields to a developer as the town ran out of lots. The land-use plan was amended "to accommodate growth."`, { loc: DCENTER[3] });
+}
 function life(S) {
-  const pop = S.cit.length, bp = cl(0.11 * (420 - pop) / 60, 0.01, 0.2) / 365;
+  const pop = S.cit.length, room = houseCount(S) * S.perHouse;
+  const bp = S.ec.tfr / 30 * cl(1.5 - 0.5 * pop / room, 0.25, 1.2) * cl((POPCAP - pop) / 300, 0, 1) / 365;
   for (let i = S.cit.length - 1; i >= 0; i--) {
     const c = S.cit[i];
-    const acc = S.ec.health[c.d], dp = (c.age < 1 ? 0.008 : c.age < 55 ? 0.0025 : c.age < 70 ? 0.022 : c.age < 82 ? 0.07 : 0.2) * (0.7 + (1 - acc) * [1.3, 0.7, 0.15][c.cls] + S.ec.hunger * (c.cls === 0 ? 1 : 0.2)) / 365;
+    const acc = S.ec.health[c.d], dp = (c.age < 1 ? 0.008 : c.age < 55 ? 0.002 : c.age < 70 ? 0.015 : c.age < 82 ? 0.05 : 0.18) * (0.6 + (1 - acc) * [1.3, 0.7, 0.15][c.cls] + S.ec.hunger * (c.cls === 0 ? 1 : 0.2)) / 365;
     if (ch(S, dp)) { die(S, c, 'natural'); continue; }
     if (c.age >= 20 && c.age <= 42 && ch(S, bp)) newborn(S, c);
     if (c.age >= 18 && ch(S, 0.000012 * (1.6 - S.services) * S.prices)) { die(S, c, 'crime'); if (ch(S, 0.25)) news(S, 'CRIME', 2, `${c.first} ${c.fam}, ${c.age}, killed in robbery in ${DISTRICTS[c.d]}`, `Neighbors blame the dark streets: the barangay's lighting budget was "realigned" two years ago.`, { loc: DCENTER[c.d] }); }
@@ -620,7 +675,7 @@ function comeOfAge(S, k) {
   const parDisgraced = m.known > 0 || (par && ['jail', 'exile'].includes(par.status));
   if (!m.reform && m.greed > 0.5) {
     const cont = cl(0.78 - m.known * 0.09 - (parDisgraced ? 0.18 : 0) - S.press * 0.15 + S.impunity * 0.2);
-    if (ch(S, cont)) { k.greed = cl(m.greed + (R(S) - 0.4) * 0.25); k.honesty = R(S) * 0.25; k.charisma = 0.45 + R(S) * 0.5; k.legacy = 'continue';
+    if (ch(S, cont)) { if (!k.clan && par && S.lrn[brainKey(par)]) S.lrn[brainKey(k)] = JSON.parse(JSON.stringify(S.lrn[brainKey(par)])); k.greed = cl(m.greed + (R(S) - 0.4) * 0.25); k.honesty = R(S) * 0.25; k.charisma = 0.45 + R(S) * 0.5; k.legacy = 'continue';
       if (k.clan) news(S, 'POLITICS', 2, `${pname(k)} (25) "ready to serve," says family of ${m.name}`, `The heir of the ${k.fam} clan returned from abroad and joined the family's foundation. Tarpaulins with ${pname(k)}'s face appeared at every waiting shed.`, { loc: locOf(S.civic.hall), src: 'dynasty' }); }
     else { k.reform = true; k.party = 'BL'; k.clan = null; k.greed = 0.05 + R(S) * 0.15; k.honesty = 0.7 + R(S) * 0.3; k.charisma = 0.5 + R(S) * 0.45; k.legacy = 'end';
       news(S, 'POLITICS', 4, `"The name ends with me": ${pname(k)} breaks with father's dynasty`, `The child of ${m.name} renounced the family machine in an open letter. "I grew up in a house paid for by flood walls that were never built," it reads.`, { loc: locOf(S.civic.hall) }); }
@@ -691,9 +746,10 @@ const INVESTORS = [['Synthetica Holdings', 'dc'], ['NeuralForge Manufacturing', 
 const SECT = { dc: { jobs: [2, 4], power: 0.09, cap: [300, 900], label: 'AI data center' }, bpo: { jobs: [8, 15], power: 0.02, cap: [60, 200], label: 'AI-assisted call center' }, plant: { jobs: [5, 12], power: 0.045, cap: [150, 500], label: 'automated factory' } };
 const hsh = (a, b) => { const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return x - Math.floor(x); };
 function econInit(S) {
+  S.lrn = {}; S.migIn = 0; S.migOut = 0;
   S.ec = { gdp: 2400, growth: 0.04, tax: 0.12, levy: 0.06, evasion: 0.3, debt: 250, rate: 0.065, unemp: 0.1, infl: 0.04, cpi: 1, wage: 1, boost: 1,
     power: 1, outage: 0, outDays: 0, hunger: 0.16, health: [0.9, 0.75, 0.6, 0.35, 0.45], oop: 0.44, edu: 0.5, conf: 0.55, remit: 0, ofw: 0,
-    smes: 95, farm: 55, deficit: false, revenue: 0, housing: 0.2, cool: {}, lastEx: [] , gdpY: 2400, nurse: 1 };
+    smes: 95, farm: 55, deficit: false, revenue: 0, housing: 0.2, cool: {}, lastEx: [] , gdpY: 2400, nurse: 1, tfr: 2.6 };
   S.inv = [];
 }
 function adults(S) { return S.cit.filter(c => c.age >= 18 && c.age < 65 && !c.away); }
@@ -704,7 +760,8 @@ function econMonth(S) {
   const demand = lf * 0.46 * (0.85 + 0.3 * S.services) * (1 - 1.6 * Math.max(0, E.tax + E.levy - 0.18)) * (0.8 + 0.25 * real) * (1 + E.remit * 0.004) * (1 - S.protest.share * 0.6) * (1 - E.outage * 0.25);
   E.smes += (demand - E.smes) * 0.06;
   const gov = 20 + S.budget / 60;
-  const jobs = E.farm + E.smes + gov + invJobs;
+  if (!E.lf0) E.lf0 = lf;
+  const jobs = E.farm * cl(Math.sqrt(lf / E.lf0), 1, 1.5) + E.smes + gov * cl(lf / E.lf0, 1, 2) + invJobs;
   E.unemp = cl((lf - jobs) / lf, 0.02, 0.6);
   // employment status is stable per person, reshuffled yearly
   const yr = Math.floor(S.day / YEAR);
@@ -836,7 +893,7 @@ function step(S) {
   // officials scheme
   for (const p of inOffice(S)) {
     const rw = { mayor: 1.4, vm: 0.9, coun: 0.75, eng: 1.1, treas: 0.9 }[p.role] || 0.5;
-    const pr = 0.0032 * Math.pow(p.greed, 1.6) * (0.35 + S.impunity) * (1 - 0.7 * p.fear) * rw;
+    const pr = 0.0032 * Math.pow(p.greed, 1.6) * (0.35 + S.impunity) * (1 - 0.7 * p.fear) * rw * Math.exp(0.5 * brain(S, p).bold);
     if (ch(S, pr)) startScheme(S, p);
   }
   // ongoing rackets keep paying
@@ -844,7 +901,8 @@ function step(S) {
   // exposure by audit / press
   for (const sc of S.schemes) {
     if (sc.found) continue;
-    const age = day - sc.day; if (age < 20) continue;
+    const age = day - sc.day; if (age === 730) for (const id of sc.who) learn(S, pol(S, id), sc.k, cl(sc.take / 30, 0.2, 1.5));
+    if (age < 20) continue;
     const pr = 0.0011 * (0.25 + S.audit * 0.9 + S.press * 0.8) * sc.sloppy * (1 + sc.amt / 120) * (age > 1500 ? 0.4 : 1);
     if (ch(S, pr)) expose(S, sc, ch(S, S.audit / (S.audit + S.press)) ? 'audit' : 'press');
   }
@@ -909,8 +967,22 @@ function indicators(S) {
   return { anger, trust, corr, ref, dyn: seats.filter(p => p.clan).length / Math.max(1, seats.length), power, era, protest: S.protest.share };
 }
 function snapshot(S) { const o = Object.assign({}, S); delete o._pi; return JSON.stringify({ engine: ENGINE, seed: S.seed, day: S.day, state: o }); }
-function restore(txt) { const j = typeof txt === 'string' ? JSON.parse(txt) : txt; const S = j.state; S._pi = null; return S; }
-const ENGINE = 2;
-const API = { snapshot, restore, ENGINE, SECT, ISSUES, N, TERM, YEAR, DAY_MIN, EPOCH, DISTRICTS, DCENTER, PARTIES, SOURCES, create, step, advance, gameNow, fmt, cal, peso, pname, ptitle, inOffice, byRole, indicators, nextElectionDay, bloc, idx, pol };
+function restore(txt) {
+  const j = typeof txt === 'string' ? JSON.parse(txt) : txt; const S = j.state; S._pi = null;
+  // migrate engine 2 -> 3: learning tables, protest belief, population growth
+  if (!S.lrn) S.lrn = {}; if (S.migIn == null) { S.migIn = 0; S.migOut = 0; }
+  for (const c of S.cit) if (c.eff == null) c.eff = 0.5;
+  if (S.ec.tfr == null) S.ec.tfr = 2.6;
+  if (!S.perHouse) S.perHouse = S.cit.length / Math.max(1, houseCount(S));
+  return S;
+}
+const ENGINE = 3;
+function minds(S) {
+  const clans = Object.keys(S.lrn).filter(k => !k.startsWith('p')).map(k => { const b = S.lrn[k], ks = Object.keys(b.q);
+    const best = ks.length ? ks.reduce((x, y) => b.q[x] > b.q[y] ? x : y) : null, worst = ks.length > 1 ? ks.reduce((x, y) => b.q[x] < b.q[y] ? x : y) : null;
+    return { clan: k, n: b.n, bold: b.bold, best: best && SCHEME_NAME[best], worst: worst && SCHEME_NAME[worst] }; });
+  return { clans, belief: avg(S.cit, 'eff'), solo: Object.keys(S.lrn).filter(k => k.startsWith('p')).length };
+}
+const API = { minds, houseCount, snapshot, restore, ENGINE, SECT, ISSUES, N, TERM, YEAR, DAY_MIN, EPOCH, DISTRICTS, DCENTER, PARTIES, SOURCES, create, step, advance, gameNow, fmt, cal, peso, pname, ptitle, inOffice, byRole, indicators, nextElectionDay, bloc, idx, pol };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.HP = API;
 })(this);
