@@ -11,12 +11,21 @@
   const PARALLEL = {
     flood: 'typhoon', weather: 'typhoon', crime: 'pressKill', obituary: 'typhoon', protest: 'march', court: 'bigfish', inquiry: 'discaya',
     money: 'flood', election: 'votebuy', faith: 'incvote', cult: 'socorro', raid: 'kojc', bias: 'faithbias', market: 'x_rice-emergency',
-    invest: 'fdi', health: 'hospital', school: 'x_learning-poverty', council: 'dynasty', env: 'x_reclamation', town: 'dynasty', hub: 'pogo'
+    invest: 'fdi', eruption: 'taal', quake: 'yolanda', fire: 'yolanda', drought: 'x_rice-emergency', pantry: 'pantry', relief: 'epal', pandemic: 'pharmally', health: 'hospital', school: 'x_learning-poverty', council: 'dynasty', env: 'x_reclamation', town: 'dynasty', hub: 'pogo'
   };
 
   function pickScene(n) {
     const t = (n.h + ' ' + n.b).toLowerCase(), c = n.cat;
     if (/compound|sect leader|prophet|chosen|world did not end|cult|holy ark|kingdom of|divine mission|celestial|last light/.test(t)) return /surround|raid|standoff|surrender|tunnel|barricade/.test(t) ? 'raid' : 'cult';
+    if (/^after the |nasaan ang tulong/.test(t)) return 'relief';
+    if (/EXPOSÉ|BUDGET|COURT|INQUIRY/.test(c)) { /* scandals keep their own scenes */ }
+    else if (/mount pippin|erupts|ashfall/.test(t)) return 'eruption';
+    else if (/earthquake|magnitude/.test(t)) return 'quake';
+    else if (/fire guts|blaze|stalls lost/.test(t)) return 'fire';
+    else if (/el niño|drought|fields crack/.test(t)) return 'drought';
+    else if (/pantry|pantries|take what you need/.test(t)) return 'pantry';
+    else if (/face printed|tulong mula|relief packs|wades into/.test(t)) return 'relief';
+    else if (/pandemic|lockdown|oxygen|wave \d/.test(t)) return 'pandemic';
     if (c === 'FAITH') return /clash|chapel|vandal/.test(t) ? 'bias' : /refuse|turns away|landlord|preacher|bullied/.test(t) ? 'bias' : 'faith';
     if (!/EXPOSÉ|BUDGET|COURT|INQUIRY|COUNCIL|ELECTION/.test(c) && /flood|submerge|typhoon|evacuat|displaced/.test(t)) return c === 'WEATHER' && !/flood|submerge/.test(t) ? 'weather' : 'flood';
     if (c === 'WEATHER') return 'weather';
@@ -58,7 +67,7 @@
     while (scene.children.length) { const o = scene.children.pop(); if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }
     anim = [];
     const night = n.hr != null && (n.hr < 6 || n.hr > 18);
-    scene.background = new T.Color(night ? '#1b2440' : kind === 'flood' || kind === 'weather' ? '#7f8c99' : '#9fd3f2');
+    scene.background = new T.Color(night ? '#1b2440' : kind === 'eruption' ? '#8f8a82' : kind === 'flood' || kind === 'weather' ? '#7f8c99' : kind === 'drought' ? '#e6d9a8' : '#9fd3f2');
     scene.add(new T.HemisphereLight(night ? 0x8899cc : 0xffffff, 0x445533, night ? 0.5 : 0.7));
     const sun = new T.DirectionalLight(0xffffff, night ? 0.35 : 0.75); sun.position.set(5, 10, 6); scene.add(sun);
     const G = new T.BoxGeometry(1, 1, 1);
@@ -85,6 +94,58 @@
         const boat = box(1.5, 0.85, 1.8, 1.6, 0.25, 0.6, '#d35400'); person(1.9, 1.95, { y: 1.1, shirt: '#ffcc00' }); anim.push(tt => { boat.position.x = 2.3 + Math.sin(tt * 0.6) * 0.6; });
         box(-5.5, 0, 2.5, 0.08, 2.2, 0.08, '#555'); box(-6.1, 1.8, 2.5, 1.4, 0.6, 0.05, '#ffcc00'); box(-6, 2.0, 2.48, 1.2, 0.1, 0.02, '#333'); box(-6, 2.2, 2.48, 0.8, 0.08, 0.02, '#333');
         rain(90); hgt = 4.4; break; }
+      case 'eruption': {
+        ground('#8d877c', 16);
+        for (let l = 0; l < 6; l++) box(-6 + l * 0.7, l * 0.8 - 0.2, -9 + l * 0.7, 12 - l * 1.4, 0.8, 6 - l * 0.7, l > 3 ? '#5b534b' : '#6b7c55');
+        const lava = box(-0.8, 4.6, -6.6, 1.6, 0.2, 1.4, '#ff5a1f', { glow: true }); anim.push(tt => { lava.material.emissive.setHSL(0.04, 1, 0.35 + Math.sin(tt * 4) * 0.1); });
+        for (let k = 0; k < 16; k++) { const a = box(0, 5, -6, 1, 1, 1, k % 3 ? '#7d7872' : '#5e5a55', { alpha: 0.85 }); anim.push(tt => { const ph = (tt * 0.12 + k / 16) % 1, sc = 0.6 + ph * 3.2; a.scale.set(sc, sc, sc); a.position.set(Math.sin(k * 2.3) * ph * 2 + ph * 3, 5.2 + ph * 7, -6.5 + ph); }); }
+        for (let k = 0; k < 60; k++) { const d = box((r() - 0.5) * 12, r() * 6, (r() - 0.5) * 8, 0.05, 0.05, 0.05, '#b8b2a8'); const sp = 0.4 + r() * 0.5; anim.push(tt => { d.position.y = 6 - ((tt * sp + k * 0.1) % 6); }); }
+        for (let k = 0; k < 3; k++) { house(-4 + k * 2.4, 1, '#d8d2c4', '#8f8a82', 1); box(-4 + k * 2.4, 1.15, 1, 1.2, 0.12, 1.2, '#c9c4ba'); }
+        for (let k = 0; k < 6; k++) person(-3.5 + k * 1.2, 3.2, { shirt: SH[k], bob: true }); box(3.2, 0, 3, 2, 0.9, 1, '#2e6db4'); box(3.2, 0.9, 3, 0.7, 0.5, 1, '#2e6db4');
+        target = [0, 2, -1]; dist = 14; hgt = 5.5; break; }
+      case 'quake': {
+        ground('#a08f78', 14);
+        house(-4, -1.5, '#f4e4c1', '#b8432f', 1.3); house(2.6, -1.5, '#a9d1e8', '#2e6db4', 1.3);
+        for (let k = 0; k < 14; k++) { const w = 0.3 + r() * 0.5; box(-1.6 + r() * 3, r() * 0.4, -1.8 + r() * 1.6, w, 0.18, 0.3 + r() * 0.3, k % 3 ? '#cfc4b2' : '#9e9688'); }
+        box(-1.5, 0, -2, 0.15, 1.1, 0.15, '#8a8a8a'); box(-1.5, 1.0, -2, 1.6, 0.12, 0.12, '#8a8a8a'); box(-3, 0.01, 0.4, 6, 0.02, 0.12, '#3a2f2a'); box(0.5, 0.01, 0.4, 0.12, 0.02, 2, '#3a2f2a');
+        for (let k = 0; k < 5; k++) person(-2.5 + k * 1.1, 1.4, { shirt: k === 2 ? '#ffcc00' : SH[k] }); box(-0.4, 1.8, -2.4, 0.08, 0.08, 0.08, '#ffffff');
+        const sh = scene.children.slice(); anim.push(tt => { const j = Math.sin(tt * 40) * 0.03 * Math.max(0, Math.sin(tt * 0.8)); for (const o of sh) if (o.isMesh) o.position.x += j - (o.userData.j || 0), o.userData.j = j; });
+        break; }
+      case 'fire': {
+        ground('#5d5752', 14);
+        for (let i = 0; i < 5; i++) { const x = -4.5 + i * 1.9; box(x, 0, -1.5, 1.4, 0.4, 0.9, '#2b2522'); box(x + 0.1, 0.4, -1.4, 0.1, 0.9, 0.1, '#1b1714'); }
+        for (let k = 0; k < 24; k++) { const f = box(-4.5 + r() * 9, 0.4, -1.4 + r() * 0.8, 0.3, 0.5, 0.3, k % 2 ? '#ff7a1a' : '#ffcc00', { glow: true }); const sp = 1.4 + r(); anim.push(tt => { const ph = (tt * sp + k * 0.3) % 1; f.position.y = 0.5 + ph * 1.6; f.scale.set(0.3 * (1 - ph) + 0.05, 0.5 * (1 - ph) + 0.05, 0.3 * (1 - ph) + 0.05); }); }
+        for (let k = 0; k < 10; k++) { const sm = box(-3 + r() * 6, 2, -1.5, 1, 1, 1, '#4a4644', { alpha: 0.7 }); anim.push(tt => { const ph = (tt * 0.2 + k / 10) % 1; sm.position.y = 2 + ph * 5; sm.scale.setScalar(0.6 + ph * 2); }); }
+        box(2.5, 0, 2, 2.6, 1, 1.1, '#c0392b'); box(2.5, 1, 2, 0.9, 0.5, 1.1, '#c0392b'); for (let k = 0; k < 4; k++) person(-3 + k * 1.2, 2.5, { shirt: '#ffcc00' });
+        break; }
+      case 'drought': {
+        ground('#b49a5c', 14);
+        for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { box(-5 + i * 1.7, 0, -3 + j * 1.4, 1.5, 0.05, 1.2, '#c4a96a'); box(-5 + i * 1.7 + 0.7, 0.05, -3 + j * 1.4, 0.04, 0.01, 1.2, '#7a6440'); box(-5 + i * 1.7, 0.05, -3 + j * 1.4 + 0.6, 1.5, 0.01, 0.04, '#7a6440'); for (let k = 0; k < 3; k++) box(-4.8 + i * 1.7 + k * 0.45, 0.05, -2.8 + j * 1.4, 0.06, 0.2, 0.06, '#9c8a4a'); }
+        box(-6, -0.05, 3, 12, 0.05, 1, '#8a7b5a'); const sun2 = box(4, 6, -6, 1.6, 1.6, 0.2, '#ffcc33', { glow: true }); anim.push(tt => { sun2.material.emissive.setHSL(0.13, 1, 0.45 + Math.sin(tt * 2) * 0.05); });
+        person(-1, 0.3, { shirt: '#ffffff' }); person(1, -1, { shirt: '#2f6fd6' }); box(-0.6, 0, 0.8, 0.4, 0.3, 0.3, '#b98b55');
+        break; }
+      case 'pandemic': {
+        ground('#8b8f94', 14);
+        box(-6, 0, -0.2, 12, 0.08, 0.4, '#f4f1e6'); box(-1.2, 0, -0.5, 0.15, 1.1, 0.15, '#d4202a'); box(-1.2, 1.0, -0.5, 2.6, 0.15, 0.15, '#d4202a'); const bar = box(-1.2, 1.0, -0.5, 2.6, 0.15, 0.15, '#ffffff'); bar.visible = false;
+        box(-3.5, 0, -2.5, 1.6, 1.4, 1.4, '#f2f2f2'); box(-3.6, 1.4, -2.6, 1.8, 0.1, 1.6, '#2f6fd6'); box(-3.2, 0.9, -1.11, 0.9, 0.3, 0.02, '#d4202a');
+        for (let k = 0; k < 3; k++) { person(-2.8 + k * 1.3, -1.2, { shirt: '#2f6fd6' }); box(-2.75 + k * 1.3, 0.75, -1.03, 0.22, 0.08, 0.02, '#ffffff'); }
+        for (let k = 0; k < 9; k++) { person(-4 + k * 1.0, 1.4 + (k % 2) * 0.3, { shirt: SH[k % 8] }); box(-3.95 + k * 1.0, 0.76, 1.58 + (k % 2) * 0.3, 0.22, 0.08, 0.02, '#ffffff'); box(-4.1 + k * 1.0, 0, 1.3 + (k % 2) * 0.3, 0.5, 0.01, 0.5, '#ffcc00'); }
+        box(3, 0, -3, 1.2, 1.6, 0.8, '#bfc6cc'); for (let k = 0; k < 4; k++) box(3.1 + k * 0.28, 0, -2.1, 0.2, 0.6, 0.2, '#2fb36b');
+        break; }
+      case 'relief': {
+        ground('#d3c19a', 14); box(-4, 0, -3.5, 8, 2.2, 1.2, '#f2e3a4'); box(-4.1, 2.2, -3.6, 8.2, 0.15, 1.4, '#2f7d4a');
+        tarp(-2.7, 1.1, -2.32, '#e8772e'); tarp(0.8, 1.1, -2.32, '#e8772e');
+        for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) { box(-2.2 + i * 0.5, j * 0.5, -1.4, 0.42, 0.48, 0.35, '#f4f1e6'); box(-2.12 + i * 0.5, j * 0.5 + 0.12, -1.06, 0.26, 0.26, 0.01, '#e0ac69'); }
+        person(1.4, -1.4, { shirt: '#e8772e' }); const cam2 = box(2.2, 0.9, -0.6, 0.3, 0.22, 0.2, '#222'); person(2.1, -0.4, { shirt: '#222' }); anim.push(tt => { cam2.material.emissive.setHex(Math.sin(tt * 5) > 0.93 ? 0xffffff : 0); });
+        for (let k = 0; k < 10; k++) person(-4 + k * 0.8, 1.2 + (k % 2) * 0.5, { shirt: SH[k % 8] });
+        break; }
+      case 'pantry': {
+        ground('#c8b48a', 14); house(-5, -3, '#f4e4c1', '#b8432f', 1.4); house(3.4, -3, '#a9d1e8', '#2e6db4', 1.4);
+        box(-1.5, 0, -1.4, 3, 0.8, 1.2, '#c8a45a'); for (const ox of [-1.5, 1.4]) box(ox, 0, -1.4, 0.1, 2.1, 0.1, '#b89a52'); box(-1.7, 2.1, -1.6, 3.4, 0.08, 1.6, '#d4202a');
+        box(-1.3, 0.8, -1.3, 0.8, 0.3, 0.5, '#7cbf4a'); box(-0.3, 0.8, -1.3, 0.7, 0.3, 0.5, '#f4f1e6'); box(0.6, 0.8, -1.3, 0.7, 0.25, 0.5, '#e8772e');
+        box(-1.2, 1.5, -1.43, 2.4, 0.45, 0.03, '#ffffff'); box(-1.05, 1.7, -1.45, 2.1, 0.08, 0.02, '#1f9d55'); box(-1.05, 1.56, -1.45, 1.4, 0.06, 0.02, '#333');
+        for (let k = 0; k < 9; k++) person(-3.5 + k * 0.85, 0.6 + (k % 3) * 0.55, { shirt: SH[k % 8], bob: k % 2 === 0 });
+        break; }
       case 'weather': {
         ground('#5f8f42', 14); rain(140);
         for (let k = 0; k < 6; k++) { const px = -4 + k * 1.6; box(px, 0, -1.5, 0.15, 2.4, 0.15, '#8a6a3f'); const fr = box(px - 0.6, 2.3, -1.6, 1.3, 0.15, 0.35, '#3f9a3a'); anim.push(tt => { fr.rotation.z = Math.sin(tt * 3 + k) * 0.35 - 0.3; }); }
@@ -192,7 +253,7 @@
 
   function show(container, n, HP) {
     hide();
-    const kind = pickScene(n), sens = SENSITIVE.test(n.h + ' ' + n.b);
+    const kind = pickScene(n), sens = SENSITIVE.test((n.h + ' ' + n.b).replace(/no one died|no deaths were reported|no one was hurt/gi, ''));
     const srcKey = n.src || PARALLEL[kind], src = srcKey && HP.SOURCES[srcKey];
     const wrap = document.createElement('div'); wrap.className = 'tv' + (sens ? ' blur' : '');
     const ok = init();

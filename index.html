@@ -133,6 +133,11 @@ footer{padding:16px max(3vw,16px) 28px;color:var(--mute);font-size:13px}
   <div><h2>Faith in the news</h2><p class="d">Patterns drawn from public reporting: bloc voting, a doomsday cult accused of abusing children, a police siege of a church compound, and bias against a religious minority.</p><ul class="chron" id="fchron"></ul></div>
 </section>
 <section class="band econ">
+  <div><h2>Disasters and aid</h2><p class="d">Typhoons, floods, outbreaks, a pandemic, drought, earthquakes, fire and Mount Pippin. Citizens ask for aid; each official decides to help, to campaign with it, or to turn the emergency fund into a scandal.</p><div id="dis"></div></div>
+  <div><h2>Neighbors helping neighbors</h2><p class="d">When relief is late or stolen, residents learn to help each other. The habit is passed to children and grows after every disaster in which the state failed.</p><div id="mutual"></div></div>
+  <div><h2>Where the relief went</h2><p class="d">Every crisis so far: what officials delivered, what went missing, and what residents gave on their own.</p><ul class="chron" id="dchron"></ul></div>
+</section>
+<section class="band econ">
   <div><h2>The people</h2><p class="d">Citizens are born, grow up, move in for work and leave when jobs dry up. New homes follow; when lots run out, the town spreads onto rice land.</p><div id="people"></div></div>
   <div><h2>What the AIs have learned</h2><p class="d">Each political family has its own small neural network. Schemes that stay hidden are rewarded, exposure and jail are punished, and heirs inherit the trained network.</p><div id="minds"></div></div>
   <div><h2>How they learn</h2><p class="d">Each family's network reads the situation (impunity, audits, press, the Ombudsman, police, protests, how close the election is, its own scandals) and estimates how well each of the 14 schemes would pay off right now. When the result comes in (two quiet years, an exposé, a jail term), the network corrects itself by gradient descent. A shared street network does the same for citizens, predicting whether a march would win anything. The networks are written from scratch in plain JavaScript, with no library and no server, so every visitor's browser computes the same numbers.</p><div id="nn"></div></div>
@@ -153,13 +158,13 @@ footer{padding:16px max(3vw,16px) 28px;color:var(--mute);font-size:13px}
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SEED = 20261002;
-const S = window.HP_SNAPSHOT && window.HP_SNAPSHOT.engine <= HP.ENGINE ? HP.restore(window.HP_SNAPSHOT) : HP.create(SEED);
+const S = window.HP_SNAPSHOT && window.HP_SNAPSHOT.engine <= HP.ENGINE ? HP.restore(window.HP_SNAPSHOT) : HP.create(SEED); window.HP_STATE = S;
 let now = HP.gameNow(Date.now());
 HP.advance(S, Math.max(now.day, S.day));
 const visible = n => n.day < now.day || (n.day === now.day && n.hr <= now.hr);
 
 /* ---------------- Paper ---------------- */
-const FILTERS = [['All', null], ['Scandals', ['EXPOSÉ', 'BUDGET', 'TECH', 'FARMS']], ['Courts', ['COURT', 'INQUIRY']], ['Streets', ['PROTEST']], ['Elections', ['ELECTION', 'POLITICS', 'COUNCIL']], ['Economy', ['ECONOMY', 'MARKET', 'HEALTH', 'SCHOOLS', 'ENVIRONMENT']], ['Faith', ['FAITH']], ['Life and death', ['OBITUARY', 'CRIME']], ['Weather', ['WEATHER']]];
+const FILTERS = [['All', null], ['Scandals', ['EXPOSÉ', 'BUDGET', 'TECH', 'FARMS']], ['Courts', ['COURT', 'INQUIRY']], ['Streets', ['PROTEST']], ['Elections', ['ELECTION', 'POLITICS', 'COUNCIL']], ['Economy', ['ECONOMY', 'MARKET', 'HEALTH', 'SCHOOLS', 'ENVIRONMENT']], ['Faith', ['FAITH']], ['Disasters', n => /TYPHOON|Typhoon|typhoon|flood|Flood|PANDEMIC|pandemic|Lockdown|lockdown|earthquake|ERUPTS|El Niño|Fire guts|Leptospirosis|Outbreak|relief|Relief|pantry|Nasaan|emergency fund|After the/.test(n.h) || ['typhoon', 'taal', 'yolanda', 'epal', 'pantry'].includes(n.src)], ['Life and death', ['OBITUARY', 'CRIME']], ['Weather', ['WEATHER']]];
 let filt = 0, shown = 40, openId = null, seenIds = new Set(), lastVisCount = 0;
 $('filters').innerHTML = FILTERS.map((f, i) => `<button aria-pressed="${i === 0}" data-i="${i}">${f[0]}</button>`).join('');
 $('filters').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; filt = +b.dataset.i; shown = 40; for (const x of $('filters').children) x.setAttribute('aria-pressed', x === b); renderFeed(); });
@@ -172,7 +177,7 @@ function storyHTML(n, lead) {
 }
 function renderFeed() {
   const cats = FILTERS[filt][1];
-  const vis = S.news.filter(n => visible(n) && (!cats || cats.includes(n.cat))).sort((a, b) => b.day - a.day || b.hr - a.hr || b.id - a.id);
+  const vis = S.news.filter(n => visible(n) && (!cats || (typeof cats === 'function' ? cats(n) : cats.includes(n.cat)))).sort((a, b) => b.day - a.day || b.hr - a.hr || b.id - a.id);
   const lead = !cats && vis.find(n => n.imp >= 4 && now.day - n.day < 45);
   const rest = vis.filter(n => n !== lead).slice(0, shown);
   $('feed').innerHTML = (lead ? storyHTML(lead, true) : '') + rest.map(n => storyHTML(n)).join('') +
@@ -224,6 +229,14 @@ function renderPanels() {
   $('faiths').innerHTML = FV.list.map(f => `<div class="off"><span class="dot" style="background:${f.col}"></span><b>${esc(f.name)}</b><span class="w">${Math.round(f.n / ftot * 100)}%</span><span class="r">${esc(f.kind)}${f.bloc ? ' · votes as a bloc' : ''}${f.leader ? ' · led by ' + esc(f.leader) : ''}${f.exposed ? ' · under investigation' : ''} · tolerance ${Math.round(f.tol * 100)}</span></div>`).join('') + `<p class="d" style="margin-top:8px">${Math.round(FV.none / ftot * 100)}% belong to no faith. ${FV.total} faiths have existed since the founding.</p>`;
   $('fheat').innerHTML = gbar('Interfaith tension', Math.min(1, FV.heat / 1.5), FV.heat > 0.8 ? '#c0392b' : '#7a5c9e', FV.heat > 0.8 ? 'high' : FV.heat > 0.3 ? 'rising' : 'calm') + `<p class="d" style="margin-top:8px">${FV.law < 0 ? 'An anti-discrimination ordinance protects every faith.' : FV.law > 0 ? 'A "morality ordinance" restricts smaller faiths.' : 'No law on religious discrimination yet.'}</p>`;
   $('fchron').innerHTML = S.news.filter(n => n.cat === 'FAITH' && n.imp >= 3 && visible(n)).slice(-6).reverse().map(n => `<li><b>${esc(HP.fmt(n.day))}</b> ${esc(n.h)}</li>`).join('') || '<li>No major faith stories yet.</li>';
+  const DV = HP.disView(S), dl = DV.recent, dsum = k => S.dis.reduce((a, d) => a + d[k], 0), dn = S.dis.reduce((a, d) => a + d.need, 0) || 1;
+  $('dis').innerHTML = (DV.active.length ? DV.active.map(d => `<div class="off"><span class="dot" style="background:#c0392b"></span><b>${esc(d.name)}</b><span class="w">${Math.round(Math.min(1, (d.gov + d.mutual) / d.need) * 100)}% of needs met</span><span class="r">day ${S.day - d.day + 1}${d.deaths ? ' · ' + (d.deaths * 100).toLocaleString('en-US') + ' dead' : ''}${d.stolen ? ' · ' + HP.peso(d.stolen) + ' missing' : ''}${d.pantry ? ' · pantries open' : ''}</span></div>`).join('') : '<p class="k">No active emergency. The town is between disasters.</p>') +
+    gbar('Official relief delivered', dsum('gov') / dn, '#2f6fd6', HP.peso(dsum('gov'))) + gbar('Relief money gone missing', dsum('stolen') / dn, '#c0392b', HP.peso(dsum('stolen'))) + gbar('Given by neighbors', dsum('mutual') / dn, '#1f9d55', HP.peso(dsum('mutual'))) +
+    `<p class="d" style="margin-top:8px">${DV.lockdown ? 'The town is under pandemic lockdown. ' : ''}${DV.ash ? 'Ash from Mount Pippin still covers the farms. ' : ''}${DV.drought ? 'El Niño drought: fields are dry. ' : ''}${S.dis.length ? `Figures cover the last ${S.dis.length} crises on record.` : ''}</p>`;
+  const mh = S.cit.filter(c => c.age > 15), mhi = mh.filter(c => c.help > 0.5).length / Math.max(1, mh.length), shares = S.dis.filter(d => d.phase === 'done').map(d => d.mutual / Math.max(1, d.gov + d.mutual));
+  $('mutual').innerHTML = gbar('Mutual-aid habit', DV.mutual, '#1f9d55', Math.round(DV.mutual * 100) + '%') + gbar('Adults who step in to help', mhi, '#0d7a5f', Math.round(mhi * 100) + '%') +
+    (shares.length > 1 ? `<svg viewBox="0 0 300 50" preserveAspectRatio="none" style="width:100%;height:50px;margin-top:8px" role="img" aria-label="Share of help from neighbors, by crisis">${shares.map((v, i) => `<rect x="${(i * 300 / shares.length).toFixed(1)}" y="${(48 - v * 46).toFixed(1)}" width="${Math.max(1, 300 / shares.length - 2).toFixed(1)}" height="${(v * 46 + 1).toFixed(1)}" fill="#1f9d55"/>`).join('')}</svg><p class="d">Share of help that came from neighbors, crisis by crisis.</p>` : '');
+  $('dchron').innerHTML = dl.map(d => `<li><b>${esc(HP.fmt(d.day))}</b> ${esc(d.name)}: ${HP.peso(d.gov)} delivered${d.stolen ? ', ' + HP.peso(d.stolen) + ' missing' : ''}, ${HP.peso(d.mutual)} from neighbors${d.phase !== 'done' ? ' (ongoing)' : ''}.</li>`).join('') || '<li>No disasters yet.</li>';
   $('inv').innerHTML = gbar('Investor confidence', E.conf, E.conf > 0.5 ? '#1f9d55' : '#c0392b') + (invs.map(i => `<div class="off"><span class="dot" style="background:${i.st === 'gone' ? '#999' : '#0d7a5f'}"></span><b>${esc(i.name)}</b><span class="w">${i.st === 'gone' ? 'left' : i.st === 'build' ? 'building' : (i.jobs * 100) + ' jobs'}</span><span class="r">${esc(HP.SECT[i.s].label)} · arrived ${esc(HP.fmt(i.day))}</span></div>`).join('') || '<p class="d">No foreign investor has trusted the town yet.</p>');
   const tot = I.power.corrupt + I.power.people || 1, c = I.power.corrupt / tot * 100;
   $('mc').style.width = c + '%'; $('mp').style.width = (100 - c) + '%';
@@ -314,7 +327,7 @@ function initWorld() {
       const col = t === 1 ? '#8b8f94' : t === 4 ? ((x + z) % 2 ? '#e3d3b0' : '#d3c19a') : t === 3 ? '#86b84a' : t === 7 ? '#8a7b5a' : d === 0 ? '#5fae4c' : d === 4 ? '#7cae52' : '#6dbb4f';
       box(x, -1.2, z, 1, y + 1.2, 1, col, t === 1 ? 0.02 : 0.06);
       if (t === 1 && (x === 18 || z === 12 || z === 26) && (x + z) % 2) box(x + 0.45, y, z + 0.45, 0.1, 0.01, 0.1, '#f4f1e6');
-      if (t === 3) for (let r = 0; r < 4; r++) box(x + 0.05, y, z + 0.08 + r * 0.24, 0.9, 0.12 + hsh(x, z, r) * 0.08, 0.12, (S.day % 365) > 250 && (S.day % 365) < 300 ? '#d8c25a' : '#6fae3a', 0.08);
+      if (t === 3) for (let r = 0; r < 4; r++) box(x + 0.05, y, z + 0.08 + r * 0.24, 0.9, 0.12 + hsh(x, z, r) * 0.08, 0.12, S.ash > 0 ? '#9a9890' : S.drought > 0 ? '#b49a5c' : (S.day % 365) > 250 && (S.day % 365) < 300 ? '#d8c25a' : '#6fae3a', 0.08);
       if (t === 7) {
         const dk = S.dikes.find(k => k.tiles.includes(i));
         if (dk && !dk.ghost) { const h = 0.25 + dk.q * 0.55; box(x + 0.15, y, z, 0.7, h, 1, dk.q > 0.55 ? '#b7b9bd' : '#9c9a94', 0.04); if (dk.q < 0.4 && (z % 3 === 0)) box(x + 0.4, y + h * 0.4, z + 0.3, 0.2, h * 0.6 + 0.01, 0.3, '#5d5a54'); }
@@ -330,7 +343,8 @@ function initWorld() {
         case 'church': box(x + 0.15, y, z + 0.3, 1.7, 1.3, 2.5, '#d8c7a0', 0.05); box(x + 0.05, y + 1.3, z + 0.25, 1.9, 0.18, 2.6, '#8f3b2b'); box(x + 0.55, y, z + 0.05, 0.9, 2.6, 0.7, '#cdbb93', 0.04); box(x + 0.75, y + 2.6, z + 0.25, 0.5, 0.5, 0.3, '#8f3b2b'); box(x + 0.97, y + 3.1, z + 0.38, 0.06, 0.4, 0.06, '#e8d27a'); win(x + 0.85, y + 1.6, z + 0.04, 0.3, 0.4, 0.02); break;
         case 'school': box(x + 0.1, y, z + 0.1, 1.8, 0.8, 0.7, '#f2e3a4', 0.03); box(x + 0.1, y, z + 0.8, 0.7, 0.8, 1.1, '#f2e3a4', 0.03); box(x + 0.05, y + 0.8, z + 0.05, 1.9, 0.12, 0.8, '#2f7d4a'); box(x + 0.05, y + 0.8, z + 0.8, 0.8, 0.12, 1.15, '#2f7d4a'); for (let k = 0; k < 4; k++) win(x + 0.25 + k * 0.4, y + 0.35, z + 0.09, 0.2, 0.22, 0.02); break;
         case 'clinic': box(x + 0.2, y, z + 0.2, 1.6, 0.9, 1.6, '#f7f7f7'); box(x + 0.15, y + 0.9, z + 0.15, 1.7, 0.1, 1.7, '#b9c2c9'); box(x + 0.85, y + 1, z + 0.95, 0.3, 0.06, 0.1, '#d4202a'); box(x + 0.95, y + 1, z + 0.85, 0.1, 0.06, 0.3, '#d4202a'); for (let k = 0; k < 3; k++) win(x + 0.35 + k * 0.45, y + 0.4, z + 0.19, 0.25, 0.22, 0.02); break;
-        case 'market': for (let a = 0; a < 6; a++) for (let c = 0; c < 3; c++) { const sx = x + 0.2 + a * 0.45, sz = z + 0.2 + c * 0.55; box(sx, y, sz, 0.35, 0.3, 0.35, '#c79d62'); box(sx - 0.03, y + 0.45, sz - 0.03, 0.41, 0.06, 0.41, ['#d4202a', '#ffcc00', '#2f6fd6', '#1f9d55', '#e8772e'][(a + c) % 5]); box(sx, y + 0.3, sz, 0.04, 0.15, 0.04, '#666'); } box(x + 0.1, y + 0.75, z + 0.1, 2.8, 0.08, 1.8, '#9aa3ab'); break;
+        case 'pantry': box(x + 0.2, y, z + 0.3, 0.6, 0.25, 0.4, '#c8a45a', 0.06); box(x + 0.22, y + 0.25, z + 0.32, 0.25, 0.12, 0.17, '#7cbf4a'); box(x + 0.5, y + 0.25, z + 0.32, 0.25, 0.12, 0.17, '#f4f1e6'); box(x + 0.22, y + 0.25, z + 0.52, 0.25, 0.1, 0.16, '#e8772e'); for (const ox of [0.2, 0.74]) box(x + ox, y, z + 0.28, 0.06, 0.7, 0.06, '#b89a52'); box(x + 0.15, y + 0.7, z + 0.22, 0.7, 0.05, 0.55, '#d4202a'); box(x + 0.15, y, z + 0.15, 0.12, 0.12, 0.12, '#6b4e2e'); box(x + 0.73, y, z + 0.15, 0.12, 0.12, 0.12, '#6b4e2e'); break;
+        case 'market': if (b.burnt > S.day) { for (let a = 0; a < 6; a++) for (let c = 0; c < 3; c++) { const sx = x + 0.2 + a * 0.45, sz = z + 0.2 + c * 0.55; box(sx, y, sz, 0.35, 0.12 + hsh(a, c, 4) * 0.12, 0.35, hsh(a, c, 5) > 0.5 ? '#2b2522' : '#4a3f38'); } box(x + 0.1, y + 0.7, z + 0.1, 1.2, 0.06, 0.8, '#3a3633'); box(x + 0.1, y, z + 0.1, 0.08, 0.7, 0.08, '#2b2522'); box(x + 2.8, y, z + 1.8, 0.08, 0.4, 0.08, '#2b2522'); break; } for (let a = 0; a < 6; a++) for (let c = 0; c < 3; c++) { const sx = x + 0.2 + a * 0.45, sz = z + 0.2 + c * 0.55; box(sx, y, sz, 0.35, 0.3, 0.35, '#c79d62'); box(sx - 0.03, y + 0.45, sz - 0.03, 0.41, 0.06, 0.41, ['#d4202a', '#ffcc00', '#2f6fd6', '#1f9d55', '#e8772e'][(a + c) % 5]); box(sx, y + 0.3, sz, 0.04, 0.15, 0.04, '#666'); } box(x + 0.1, y + 0.75, z + 0.1, 2.8, 0.08, 1.8, '#9aa3ab'); break;
         case 'court': box(x + 0.15, y, z + 0.15, 1.7, 0.04, 1.7, '#b7b2a6'); box(x + 0.2, y + 0.04, z + 0.98, 1.6, 0.01, 0.04, '#fff'); for (const zz of [0.2, 1.72]) { box(x + 0.97, y, z + zz, 0.06, 0.8, 0.06, '#444'); box(x + 0.85, y + 0.8, z + zz - 0.02, 0.3, 0.2, 0.06, '#fff'); } box(x + 0.15, y, z + 0.15, 1.7, 0.6, 0.02, '#9a9fa6'); break;
         case 'port': box(x, y - 0.05, z + 0.3, 1.8, 0.08, 0.4, '#8a6a3f'); box(x + 0.1, y, z + 0.1, 0.4, 0.5, 0.4, '#e8e4da'); box(x + 0.05, y + 0.5, z + 0.05, 0.5, 0.06, 0.5, '#2e6db4'); break;
         case 'shed': box(x + 0.2, y, z + 0.4, 0.05, 0.6, 0.05, '#666'); box(x + 0.75, y, z + 0.4, 0.05, 0.6, 0.05, '#666'); box(x + 0.15, y + 0.6, z + 0.3, 0.7, 0.06, 0.4, '#e8772e'); box(x + 0.2, y + 0.05, z + 0.45, 0.6, 0.12, 0.15, '#999'); break;
@@ -383,6 +397,11 @@ function initWorld() {
   const walkers = []; for (let k = 0; k < PMAX; k++) { const i = roads[Math.floor(Math.random() * roads.length)]; walkers.push({ x: i % N + 0.5, z: Math.floor(i / N) + 0.5, tx: 0, tz: 0, sp: 0.5 + Math.random() * 0.5, c: SHIRT[k % 8], pz: { x: 16 + Math.random() * 5, z: 16 + Math.random() * 5 } }); bodies.setColorAt(k, Cc.set(SHIRT[k % 8])); signs2.setColorAt(k, Cc.set(Math.random() < 0.5 ? '#ffffff' : '#d4202a')); }
   walkers.forEach(w => { w.tx = w.x; w.tz = w.z; });
   const clouds = new THREE.Group(); scene.add(clouds);
+  // Mount Pippin, beyond the farms
+  const volc = new THREE.Group(); scene.add(volc); const vmat = c => new THREE.MeshLambertMaterial({ color: c });
+  for (let l = 0; l < 7; l++) { const w = 9 - l * 1.15, m = new THREE.Mesh(new THREE.BoxGeometry(w, 1, w), vmat(l > 4 ? '#6d655c' : l % 2 ? '#5e7b45' : '#55703e')); m.position.set(-9, -1.2 + l, N + 6); volc.add(m); }
+  const crater = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.3, 1.6), vmat('#3a2f2a')); crater.position.set(-9, 5.8, N + 6); volc.add(crater);
+  const plume = new THREE.Group(); volc.add(plume); for (let k = 0; k < 14; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: k % 3 ? 0x8a8680 : 0x6c6863, transparent: true, opacity: 0.85 })); m.userData.k = k; plume.add(m); }
   for (let k = 0; k < 7; k++) { const c = new THREE.Group(); for (let j = 0; j < 4; j++) { const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 })); m.scale.set(2 + Math.random() * 2, 0.6, 1.5 + Math.random()); m.position.set(j * 1.3, Math.random() * 0.4, Math.random()); c.add(m); } c.position.set(Math.random() * N, 9 + Math.random() * 3, Math.random() * N); clouds.add(c); }
   // labels
   $('labels').innerHTML = HP.DISTRICTS.map((d, i) => `<div class="lbl" data-i="${i}">${d}</div>`).join('');
@@ -396,9 +415,9 @@ function initWorld() {
   const P = new THREE.Vector3();
   function frame(t) {
     const dt = Math.min(0.1, (t - last) / 1000); last = t;
-    const sea2 = (S.day % 365) > 250 && (S.day % 365) < 300; if (S.mapVer !== ver || sea2 !== season) { ver = S.mapVer; season = sea2; build(); }
+    const sea2 = ((S.day % 365) > 250 && (S.day % 365) < 300) + '|' + (S.ash > 0) + (S.drought > 0); if (S.mapVer !== ver || sea2 !== season) { ver = S.mapVer; season = sea2; build(); }
     const hr = now.frac, day = hr > 6 && hr < 18.5;
-    const sk = S.storm ? sky(hr).lerp(new THREE.Color('#5d6670'), 0.6) : sky(hr); scene.background = sk; $('world').style.background = '#' + sk.getHexString();
+    const sk = S.storm ? sky(hr).lerp(new THREE.Color('#5d6670'), 0.6) : S.ash > 0 ? sky(hr).lerp(new THREE.Color('#8f8a82'), 0.45) : sky(hr); scene.background = sk; $('world').style.background = '#' + sk.getHexString();
     const el = Math.max(0.05, Math.sin((hr - 6) / 12 * Math.PI));
     sun.position.set(N / 2 + Math.cos((hr - 6) / 12 * Math.PI) * 40, 10 + el * 40, N / 2 + 18);
     sun.intensity = day ? 0.35 + el * 0.6 * (S.storm ? 0.4 : 1) : 0.16; hemi.intensity = day ? 0.55 : 0.45;
@@ -407,6 +426,7 @@ function initWorld() {
     water.material.color.set(day ? (S.storm || S.flood > 0.1 ? 0x7a6a4a : 0x3a8fd6) : 0x1d3a66);
     water.position.y += ((-0.35 + S.flood * 0.95 + (S.storm ? 0.08 : 0)) - water.position.y) * Math.min(1, dt * 0.6);
     rain.visible = !!S.storm; if (S.storm) { for (let k = 0; k < RAIN; k++) { rp[k * 3 + 1] -= dt * 18; if (rp[k * 3 + 1] < -0.3) rp[k * 3 + 1] = 14; } rg.attributes.position.needsUpdate = true; }
+    plume.visible = S.ash > 0; if (S.ash > 0) plume.children.forEach(m => { const k = m.userData.k, ph = ((t / 2600 + k / 14) % 1); m.position.set(-9 + Math.sin(k * 2.1) * ph * 3 + ph * 6, 6 + ph * 14, N + 6 - ph * 4); const sc = 1 + ph * 3.5; m.scale.set(sc, sc, sc); });
     clouds.children.forEach((c, k) => { c.position.x += dt * (0.3 + k * 0.05); if (c.position.x > N + 8) c.position.x = -8; c.visible = !!S.storm || k < 4; });
     // camera: slow orbit; breaking stories pull focus
     if (!reduce) ang += dt * 0.035;
@@ -416,7 +436,7 @@ function initWorld() {
     cam.position.set(cx + Math.cos(ang) * 60, 52, cz + Math.sin(ang) * 60); cam.lookAt(cx, 0, cz);
     // people
     const share = S.protest.share, prot = S.protest.lvl ? Math.min(PMAX - 40, Math.round(share * 900) + 30) : 0;
-    const walk = Math.round(Math.min(220, S.cit.length * 0.45) * (day ? 1 : hr > 19 && hr < 22 ? 0.4 : 0.1));
+    const walk = Math.round(Math.min(220, S.cit.length * 0.45) * (day ? 1 : hr > 19 && hr < 22 ? 0.4 : 0.1) * (S.lockdown ? 0.2 : 1));
     const total = Math.min(PMAX, prot + walk);
     for (let k = 0; k < total; k++) {
       const w = walkers[k]; let x, z, bob = 0;
@@ -448,7 +468,11 @@ function hud() {
   else if (S.flood > 0.1) chips.push(`<span class="chip r">Flooding in Ilog</span>`);
   if (S.campaign) chips.push(`<span class="chip y">Campaign season</span>`);
   if (S.protest.lvl) chips.push(`<span class="chip r">${['', 'Rally at the plaza', 'Mass march', 'People Power'][S.protest.lvl]}</span>`);
-  if (S.outbreak > 0) chips.push(`<span class="chip">Health emergency</span>`);
+  if (S.lockdown) chips.push(`<span class="chip r">Pandemic lockdown</span>`);
+  else if (S.outbreak > 0) chips.push(`<span class="chip">Health emergency</span>`);
+  if (S.ash > 0) chips.push(`<span class="chip r">Ashfall from Mount Pippin</span>`);
+  if (S.drought > 0) chips.push(`<span class="chip y">El Niño drought</span>`);
+  const act = (S.dis || []).filter(d => d.phase !== 'done' && !['typhoon'].includes(d.k) || (d.k === 'typhoon' && d.phase !== 'done' && !S.storm)); if (act.length) chips.push(`<span class="chip">Relief: ${esc(act[act.length - 1].name)}</span>`);
   if (S.ec.outDays) chips.push(`<span class="chip">Brownout</span>`);
   if (S.ec.unemp > 0.15) chips.push(`<span class="chip">Jobs crisis</span>`);
   $('hud').innerHTML = chips.join('');

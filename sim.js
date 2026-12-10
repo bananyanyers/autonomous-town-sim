@@ -27,6 +27,10 @@ const NGOS = ['Pippin Kalinga Foundation','Sagip Magsasaka Inc.','Bayanihan Para
 
 /* Sources: patterns the town's schemes are drawn from (all verified in research). */
 const SOURCES = {
+  yolanda: { t: 'COA: Yolanda relief goods spoiled and aid left unused (Inquirer)', u: 'https://newsinfo.inquirer.net/637302/coa-yolanda-aid-wasted-unused' },
+  taal: { t: 'Taal Volcano eruption displaces over 26,000 families in Batangas (2020)', u: 'https://newsinfo.inquirer.net/1213821/over-26000-families-in-batangas-affected-by-taal-eruption' },
+  epal: { t: 'Palace: aid and food packs must bear no names of officials (2020)', u: 'https://newsinfo.inquirer.net/1251674/palace-aid-food-packs-must-bear-no-names-of-govt-officials' },
+  pantry: { t: 'Maginhawa community pantry continues despite red-tagging (2021)', u: 'https://newsinfo.inquirer.net/1421479/maginhawa-community-pantry-to-continue-despite-red-tagging-says-organizer' },
   typhoon: { t: 'Typhoon Kalmaegi floods trap survivors on roofs; dozens dead (Al Jazeera, Nov 2025)', u: 'https://www.aljazeera.com/news/2025/11/4/typhoon-kalmaegi-flooding-kills-more-than-40-in-the-philippines' },
   pressKill: { t: 'Radio journalist shot dead by motorcycle-riding gunmen (CPJ, July 2025)', u: 'https://cpj.org/2025/07/radio-journalist-erwin-labitad-segovia-shot-dead-in-the-philippines/' },
   hospital: { t: 'Public hospital ER at two to three times capacity (Philstar, 2025)', u: 'https://www.philstar.com/headlines/2025/03/28/2431761/critical-overcapacity-pgh-overwhelmed-patient-load-doubles-er' },
@@ -233,7 +237,7 @@ function qvals(S, p, x) { return fwd(brain(S, p).net, x || polX(S, p)).o; }
 function learn(S, p, k, r, x) {
   if (!p) return; const b = brain(S, p);
   if (!k && p.lastSch) { k = p.lastSch.k; x = p.lastSch.x; }
-  if (k) { train(b.net, x || polX(S, p), SKEYS.indexOf(k), cl(r, -3, 3)); b.tried = b.tried || {}; b.tried[k] = 1; }
+  if (k && SKEYS.indexOf(k) >= 0) { train(b.net, x || polX(S, p), SKEYS.indexOf(k), cl(r, -3, 3)); b.tried = b.tried || {}; b.tried[k] = 1; }
   b.bold = cl(b.bold + 0.125 * (cl(r, -2, 2) - b.bold), -1.5, 1.5); b.n++;
 }
 function streetX(S) { const m = byRole(S, 'mayor'); return [S.police, S.press, m && bloc(m) === 'reform' ? 1 : 0, S.protest.share, S.impunity, cl((S.day - S.uprisingDay) / 3650), S.audit]; }
@@ -604,6 +608,7 @@ function weather(S, doy) {
     if (st.days === st.len - 1) {
       const lvl = cl(st.pow - def * 0.9 + 0.15); S.flood = lvl;
       if (lvl > 0.18) {
+        const d0 = S.deaths;
         const disp = Math.round(lvl * 4200 + R(S) * 500);
         const ghosts = S.dikes.filter(d => d.ghost && !d.exposed).length;
         news(S, 'WEATHER', lvl > 0.5 ? 5 : 4, `Typhoon ${st.name} submerges Ilog; ${disp.toLocaleString('en-US')} displaced`, `Floodwater reached the rooftops of homes along the riverbank within two hours. ${ghosts ? 'Residents asked where the "completed" flood wall was.' : 'The dike held in places but overtopped in others.'} Evacuees crowded the basketball court and the school.`, { loc: DCENTER[4] });
@@ -612,6 +617,7 @@ function weather(S, doy) {
         for (const dk of S.dikes) if (dk.sch && !dk.exposed) { const sc = S.schemes.find(s => s.id === dk.sch); if (sc && !sc.found && ch(S, dk.ghost ? 0.6 : 0.3)) expose(S, sc, 'flood'); }
         for (let i = 0; i < N * N; i++) { const b = S.b[i]; if (b && b.k === 'house' && S.D[i] === 4 && b.st === 'ok' && ch(S, lvl * 0.25)) b.st = 'ruin'; }
         S.mapVer++;
+        startCrisis(S, 'typhoon', { name: `Typhoon ${st.name}`, sev: lvl, d: 4, deaths: S.deaths - d0, displaced: disp }); if (lvl > 0.3 && ch(S, 0.4)) S.leptoDay = S.day + ri(S, 10, 25);
       } else news(S, 'WEATHER', 2, `Typhoon ${st.name} brings strong winds; dikes hold`, `Classes were suspended. Minor flooding was reported near the Ilog bridge.`, { loc: DCENTER[4] });
     }
     if (st.days <= 0) { S.storm = null; }
@@ -657,7 +663,7 @@ function mansions(S) {
 
 /* ---------- Life, death, lineage ---------- */
 function die(S, c, how) {
-  const i = S.cit.indexOf(c); if (i < 0) return; S.cit.splice(i, 1); S.deaths++; if (how !== 'natural') S.killed++;
+  const i = S.cit.indexOf(c); if (i < 0) return; S.cit.splice(i, 1); S.deaths++; if (['hit', 'crime', 'riot', 'raid', 'revenge'].includes(how)) S.killed++;
   if (c.home >= 0) {}
   // children who are alive inherit memory of the dead parent
   for (const k of S.cit) if (k.parent === c.id) { k.mem = cl(k.mem + (how === 'natural' ? 0.05 : 0.35)); if (how === 'hit' || how === 'flood') { k.anger = cl(k.anger + 0.3); k.act = true; k.pname = c.first + ' ' + c.fam; if (how === 'hit') k.grudge = c.killer; } }
@@ -667,7 +673,7 @@ function newborn(S, par) {
   const c = { id: S.nid++, first: pick(S, FIRST), fam: par.fam, age: 0, gen: par.gen + 1, parent: par.id, pname: par.first + ' ' + par.fam, d: par.d,
     cls: ch(S, 0.8) ? par.cls : cl(par.cls + (S.services > 0.6 ? 1 : -1), 0, 2), anger: par.anger * 0.5, trust: par.trust, mem: par.mem * 0.6,
     aware: cl(par.aware * 0.5 + S.ec.edu * 0.4 + R(S) * 0.15), buy: cl(par.buy * 0.7 + R(S) * 0.2), th: cl(0.45 + R(S) * 0.5),
-    act: par.act && ch(S, 0.5), loyal: par.loyal && ch(S, 0.7) ? par.loyal : null, grudge: par.grudge, bought: null, home: -1, job: null, eff: cl(par.eff * 0.7 + 0.15), faith: par.faith != null ? par.faith : -1 };
+    act: par.act && ch(S, 0.5), loyal: par.loyal && ch(S, 0.7) ? par.loyal : null, grudge: par.grudge, bought: null, home: -1, job: null, eff: cl(par.eff * 0.7 + 0.15), help: cl((par.help || 0.3) * 0.7 + 0.1), faith: par.faith != null ? par.faith : -1 };
   S.cit.push(c); S.births++; return c;
 }
 /* ---------- Faith: churches, sects, cults and the friction between them ----------
@@ -803,12 +809,170 @@ function faithLaw(S) {
   if (ctl === 'reform' && S.flaw >= 0 && heat > 0.6 && ch(S, 0.5)) { S.flaw = -1; news(S, 'COUNCIL', 3, `Council passes anti-discrimination ordinance covering faith`, `Employers and landlords who turn people away over religion now face fines. The ${dom.name} called it "a solution looking for a problem."`, { loc: locOf(S.civic.hall), src: 'faithbias' }); }
   else if (ctl !== 'reform' && S.flaw <= 0 && (dom.tol < 0.5 || S.impunity > 0.6) && ch(S, 0.2)) { S.flaw = 1; news(S, 'COUNCIL', 3, `"Morality ordinance" restricts street worship by smaller faiths`, `Only "established congregations" may now hold processions. Leaders of minority churches say they will hold services in their homes.`, { loc: locOf(S.civic.hall) }); }
 }
+/* ---------- Disasters, aid and mutual help ----------
+   Typhoons, monsoon floods, epidemics, leptospirosis after floods, pandemics, droughts, earthquakes,
+   market fires and eruptions of Mount Pippin. Each crisis runs impact -> relief -> recovery.
+   Citizens ask for aid. Each official responds by character: some deliver, some stamp their faces on
+   relief packs, some request emergency budgets and steal them. When the state fails, citizens learn
+   to help each other (community pantries, bayanihan), and pass that habit to their children.
+   Patterns: Yolanda relief goods left to rot, the 2020 Taal eruption, "epal" relief packs, Pharmally,
+   and the 2021 community pantries, whose organizers were red-tagged. */
+const DTYPE = {
+  typhoon: { n: 'Typhoon', src: 'typhoon', scene: 'flood' },
+  flood: { n: 'Monsoon flood', src: 'typhoon' },
+  epidemic: { n: 'Dengue epidemic', src: 'hospital' },
+  lepto: { n: 'Leptospirosis outbreak', src: 'hospital' },
+  pandemic: { n: 'Pandemic', src: 'pharmally' },
+  drought: { n: 'El Niño drought', src: 'x_rice-emergency' },
+  quake: { n: 'Earthquake', src: 'yolanda' },
+  fire: { n: 'Market fire', src: 'yolanda' },
+  eruption: { n: 'Eruption of Mount Pippin', src: 'taal' }
+};
+const DSCHEME = {
+  relief_overprice: (S, sc, a) => [`Relief packs bought at triple the market price, auditors find`, `The ${peso(sc.amt)} emergency purchase of food packs from ${sc.firm} priced a ₱400 bag of rice, sardines and noodles at ₱1,250. ${a} signed the emergency procurement without bidding, citing the ${sc.extra.dis}.`],
+  ghost_evac: (S, sc, a) => [`The ${peso(sc.amt)} evacuation center in ${DISTRICTS[sc.d]} does not exist`, `Disbursement records list a "fully equipped evacuation center" built after the ${sc.extra.dis}. The site is a vacant lot with a tarpaulin bearing ${a}'s face.`],
+  rotten: (S, sc, a) => [`Rotting relief goods found buried behind the town warehouse`, `Sacks of rice and boxes of canned goods meant for ${sc.extra.dis} survivors were dumped and covered with soil. Auditors say ${peso(sc.amt)} in relief was "lost to spoilage" while families went hungry. ${a} blamed the heat.`],
+  divert: (S, sc, a) => [`Calamity fund drained: ${peso(sc.amt)} "for the ${sc.extra.dis}" went to a resort and SUVs`, `Bank records show transfers from the calamity account to ${sc.firm}, which supplied three vehicles and a beachfront function hall. ${a} says the vehicles are "for rescue operations."`],
+  rehab: (S, sc, a) => [`Rehabilitation contracts after the ${sc.extra.dis} went to a firm with no equipment`, `${sc.firm} received ${peso(sc.amt)} to rebuild homes and a school. Survivors are still in tents. ${a}'s cousin is listed as a director.`]
+};
+const DSCHEME_NAME = { relief_overprice: 'overpriced relief packs', ghost_evac: 'ghost evacuation centers', rotten: 'spoiled relief goods', divert: 'calamity-fund diversion', rehab: 'rehabilitation contracts' };
+function crisisVictims(S, n, pred, how) {
+  const pool = S.cit.filter(c => !c.away && pred(c)).map(c => ({ c, w: (c.age > 65 || c.age < 6 ? 3 : 1) * (c.cls === 0 ? 2 : 1) * (1.6 - S.ec.health[c.d]) * (1 - 0.5 * cl(S.mutual)) }));
+  const out = []; for (let k = 0; k < n && pool.length; k++) { let r = R(S) * pool.reduce((a, x) => a + x.w, 0), i = 0; for (; i < pool.length - 1; i++) { r -= pool[i].w; if (r <= 0) break; } out.push(pool[i].c); pool.splice(i, 1); }
+  for (const c of out) die(S, c, how); return out;
+}
+function startCrisis(S, k, o) {
+  const ds = { id: S.nid++, k, name: o.name || DTYPE[k].n, sev: o.sev, d: o.d != null ? o.d : -1, day: S.day, deaths: o.deaths || 0, displaced: o.displaced || 0,
+    need: Math.round((20 + o.sev * 90) * (S.cit.length / 360)), gov: 0, stolen: 0, mutual: 0, asked: false, phase: 'relief', end: S.day + (o.len || ri(S, 30, 70)), src: DTYPE[k].src };
+  S.dis.push(ds); if (S.dis.length > 40) S.dis.shift();
+  for (const c of S.cit) if (ds.d < 0 || c.d === ds.d) { c.hit = ds.id; c.anger = cl(c.anger + o.sev * 0.15); }
+  return ds;
+}
+function rollDisasters(S, doy) {
+  const E = S.ec, cur = S.dis.filter(x => x.phase !== 'done').length; if (cur >= 2) return;
+  if (doy >= 160 && doy <= 300 && !S.storm && ch(S, 0.0022)) { // habagat monsoon flood
+    const sev = cl(0.25 + R(S) * 0.6 - avg(S.dikes, 'q') * 0.3, 0.15, 0.9), disp = Math.round(sev * 3000);
+    for (let i = 0; i < N * N; i++) { const b = S.b[i]; if (b && b.k === 'house' && S.D[i] === 4 && b.st === 'ok' && ch(S, sev * 0.12)) b.st = 'ruin'; } S.mapVer++;
+    const v = crisisVictims(S, Math.round(sev * 2.5 * R(S)), c => c.d === 4, 'flood'); S.flood = Math.max(S.flood, sev * 0.8);
+    for (const c of S.cit) if (c.d === 4) c.flooded = 45;
+    news(S, 'WEATHER', sev > 0.55 ? 4 : 3, `Monsoon rains swamp Ilog and Palengke; ${disp.toLocaleString('en-US')} evacuate`, `Water rose waist-deep in the market within a night. ${v.length ? `${v.length * 100 > 100 ? v.length : 'One'} drowned, including ${v[0].first} ${v[0].fam}, ${v[0].age}.` : 'No deaths have been reported.'} Families sheltered in the school.`, { loc: DCENTER[4], src: 'typhoon' });
+    startCrisis(S, 'flood', { sev, d: 4, deaths: v.length, displaced: disp });
+    if (ch(S, 0.35)) S.leptoDay = S.day + ri(S, 10, 25);
+    return;
+  }
+  if (S.leptoDay && S.day === S.leptoDay) { S.leptoDay = 0; const v = crisisVictims(S, ri(S, 0, 2), c => c.d === 4 || c.d === 2, 'illness'); S.outbreak = Math.max(S.outbreak, 60);
+    news(S, 'HEALTH', 4, `Leptospirosis cases surge after the flood${v.length ? `; ${v.length * 100} dead` : ''}`, `Doctors say residents waded through water contaminated by rat urine. The clinic has run out of doxycycline${S.services < 0.5 ? ', which was "in the procurement pipeline" for months' : ''}.`, { loc: locOf(S.civic.clinic), src: 'hospital' });
+    startCrisis(S, 'lepto', { sev: 0.35, d: 4, deaths: v.length, len: 40 }); return; }
+  if (ch(S, 0.00007)) { // pandemic
+    S.pandemic = { until: S.day + ri(S, 420, 760), wave: 0 }; S.outbreak = Math.max(S.outbreak, 200); S.lockdown = true;
+    news(S, 'HEALTH', 5, `PANDEMIC: a new virus reaches Heils Pippin; town under lockdown`, `Checkpoints went up at the bridges overnight. Jeepneys stopped running, the market was closed, and quarantine passes were issued one per household. Daily-wage earners say they will run out of food within a week.`, { loc: locOf(S.civic.clinic), src: 'pharmally' });
+    startCrisis(S, 'pandemic', { sev: 0.9, deaths: 0, len: 360 }); return; }
+  if (doy < 150 && ch(S, 0.0006)) { // drought
+    S.drought = ri(S, 120, 240); E.farm = Math.max(30, E.farm - 6);
+    news(S, 'FARMS', 4, `El Niño: Bukid rice fields crack as the river runs low`, `Farmers say the irrigation canal promised in the last budget was never dug. Rice prices at the Palengke rose overnight.`, { loc: DCENTER[3], src: 'x_rice-emergency' });
+    startCrisis(S, 'drought', { sev: 0.5, d: 3, len: S.drought }); return; }
+  if (ch(S, 0.00011)) { // earthquake
+    const sev = 0.3 + R(S) * 0.65; let ruined = 0;
+    for (let i = 0; i < N * N; i++) { const b = S.b[i]; if (b && (b.k === 'house' || b.k === 'shed' || b.k === 'sign') && b.st === 'ok' && ch(S, sev * (b.v === 0 ? 0.18 : 0.07))) { b.st = 'ruin'; ruined++; } }
+    const v = crisisVictims(S, Math.round(sev * 4 * R(S)), () => true, 'quake'); S.mapVer++;
+    const fake = S.schemes.filter(sc => !sc.found && (sc.k === 'insertion' || sc.k === 'laptops' || sc.k === 'parking'));
+    news(S, 'TOWN', sev > 0.6 ? 5 : 4, `Magnitude ${(5 + sev * 2.2).toFixed(1)} earthquake shakes Heils Pippin; ${ruined} homes collapse`, `${v.length ? `${v.length} people died under fallen walls.` : 'Remarkably, no one died.'} Cracks opened in the town hall's stairs. ${fake.length ? 'Engineers are asking why a "new" public building came down first.' : ''}`, { loc: DCENTER[1], src: 'yolanda' });
+    if (fake.length && ch(S, 0.6)) expose(S, fake[0], 'flood');
+    startCrisis(S, 'quake', { sev, deaths: v.length, displaced: ruined * 100 }); return; }
+  if (ch(S, 0.00025)) { // market fire
+    const mk = S.b[S.civic.market]; if (mk) mk.burnt = S.day + 300; S.mapVer++; E.smes = Math.max(20, E.smes - 8);
+    const v = crisisVictims(S, R(S) < 0.4 ? 1 : 0, c => c.d === 2, 'fire');
+    news(S, 'TOWN', 4, `Fire guts the Palengke; ${ri(S, 180, 420)} stalls lost`, `The blaze started past midnight and burned for six hours. ${v.length ? `${v[0].first} ${v[0].fam}, a vendor sleeping at the stall, died. ` : ''}The fire truck bought last year "had no water pump installed," firefighters said.`, { loc: locOf(S.civic.market) });
+    startCrisis(S, 'fire', { sev: 0.45, d: 2, deaths: v.length, displaced: 0, len: 60 }); return; }
+  if (ch(S, 0.00008)) { // eruption
+    S.ash = ri(S, 40, 90); const sev = 0.4 + R(S) * 0.6, disp = Math.round(sev * 9000);
+    const v = crisisVictims(S, Math.round(sev * 3 * R(S)), c => c.d === 3 || c.d === 0, 'eruption'); E.farm = Math.max(30, E.farm - 8 * sev);
+    for (let i = 0; i < N * N; i++) { const b = S.b[i]; if (b && b.k === 'house' && S.D[i] === 3 && b.st === 'ok' && ch(S, sev * 0.15)) b.st = 'ruin'; } S.mapVer++;
+    news(S, 'TOWN', 5, `MOUNT PIPPIN ERUPTS: ash column 14 km high; ${disp.toLocaleString('en-US')} flee Bukid and Burol`, `Ash turned day into night and collapsed roofs across the farms. ${v.length ? `${v.length} died, most of them elderly residents who could not be moved in time.` : 'No deaths were reported.'} Residents say they evacuated on their own before any official order came.`, { loc: DCENTER[3], src: 'taal' });
+    startCrisis(S, 'eruption', { sev, d: 3, deaths: v.length, displaced: disp, len: 90 }); return; }
+}
+function dlabel(ds) { return ds.k === 'typhoon' ? ds.name : ds.k === 'drought' ? 'El Niño drought' : ds.k === 'eruption' ? 'Mount Pippin eruption' : ds.name.toLowerCase(); }
+function officialResponse(S, ds) {
+  const label = ds.k === 'typhoon' ? 'typhoon' : dlabel(ds), where = ds.d >= 0 ? DCENTER[ds.d] : locOf(S.civic.hall);
+  const minor = ds.sev < 0.4; let told = 0;
+  const pool = inOffice(S).filter(p => ['mayor', 'vm', 'coun', 'treas', 'eng'].includes(p.role) && ch(S, p.role === 'mayor' ? 0.95 : minor ? 0.12 : 0.3));
+  for (const p of pool) {
+    const say = p.role === 'mayor' || told < 2; if (say) told++;
+    const exploit = p.greed * (0.45 + S.impunity) * boldness(S, p) * (1 - 0.5 * p.fear) * (bloc(p) === 'reform' ? 0.15 : 1);
+    if (ch(S, cl(exploit * (minor ? 0.35 : 0.75)))) { // asks for a budget and turns it into a scandal
+      const kind = p.role === 'eng' ? 'rehab' : ds.k === 'pandemic' && ch(S, 0.5) ? 'relief_overprice' : pick(S, ['relief_overprice', 'relief_overprice', 'ghost_evac', 'rotten', 'divert', 'rehab']);
+      const amt = Math.round(ds.need * (0.3 + R(S) * 0.5) * 10) / 10, take = amt * (kind === 'rotten' ? 0.4 : kind === 'divert' ? 0.9 : 0.35 + S.impunity * 0.3);
+      const sc = { id: S.nid++, k: kind, src: kind === 'rotten' ? 'yolanda' : kind === 'relief_overprice' ? 'pharmally' : 'flood', who: [p.id], firm: firm(S), day: S.day, amt, take, found: false, sloppy: 1.15, loc: where, d: ds.d >= 0 ? ds.d : 4, extra: { dis: label }, x: polX(S, p) };
+      S.treasury -= amt; S.leakYear += take; S.stolen += take; S.stolenTerm += take; p.wealth += take; S.schemes.push(sc); p.lastSch = { k: kind, x: sc.x };
+      ds.gov += (amt - take) * 0.6; ds.stolen += take; ds.scam = true;
+      news(S, 'BUDGET', 2, `${ptitle(p)} asks for ${peso(amt)} emergency fund for the ${label}; council approves in 20 minutes`, `The special session waived public bidding "because people are hungry." Relief deliveries will be handled by ${sc.firm}.`, { loc: locOf(S.civic.hall), src: sc.src });
+    } else if (p.honesty > 0.55 || bloc(p) === 'reform') { // helps
+      const give = Math.round(ds.need * (0.12 + R(S) * 0.2) * 10) / 10; S.treasury -= give; ds.gov += give; p.charisma = cl(p.charisma + 0.03);
+      for (const c of S.cit) if (c.hit === ds.id) c.trust = cl(c.trust + 0.03);
+      if (say) news(S, 'TOWN', 2, `${ptitle(p)} wades into ${ds.d >= 0 ? DISTRICTS[ds.d] : 'the shelters'} with relief packs and a medical team`, `No tarpaulins, no photographers. ${give >= 10 ? `The ${peso(give)} relief drive reached families the barangay list had missed.` : 'Residents say it was the first official they saw all week.'}`, { loc: where });
+    } else { // epal: relief stamped with a face
+      const give = Math.round(ds.need * 0.1 * 10) / 10; S.treasury -= give; ds.gov += give; for (const c of S.cit) if (c.hit === ds.id && c.cls < 2 && ch(S, 0.5)) c.ayuda = p.clan || p.id;
+      if (say && (!minor || ch(S, 0.35)) && S.day - (S.lastEpal || -999) > 60) { S.lastEpal = S.day; news(S, 'TOWN', 2, `Relief bags arrive with ${pname(p)}'s face printed larger than the rice`, `Each pack carried a sticker reading "Tulong mula kay ${p.first}" ("Help from ${p.first}"). Volunteers were told to wait for the photographer before handing them out.`, { loc: where, src: 'epal' }); }
+    }
+  }
+}
+function crisisStep(S) {
+  for (const ds of S.dis) {
+    if (ds.phase === 'done') continue;
+    const age = S.day - ds.day, hit = S.cit.filter(c => c.hit === ds.id);
+    if (age === 2) officialResponse(S, ds);
+    if (age === 6 && ds.gov < ds.need * 0.5 && !ds.asked) { ds.asked = true; for (const c of hit) c.anger = cl(c.anger + 0.03); }
+    if (age === 6 && ds.gov < ds.need * 0.5 && (ds.sev >= 0.4 || ds.stolen > 0) && S.day - (S.lastAsk || -999) > 150) { S.lastAsk = S.day;
+      for (const c of hit) c.anger = cl(c.anger + 0.06);
+      news(S, 'TOWN', 3, `"Nasaan ang tulong?" Evacuees in ${ds.d >= 0 ? DISTRICTS[ds.d] : 'the shelters'} paint WHERE IS THE AID on the school roof`, `Six days after the ${ds.k === 'pandemic' ? 'lockdown began' : 'disaster'}, families say they have received one pack of noodles each. ${ds.stolen > 0 ? 'Truckloads of relief were seen at a politician\'s warehouse.' : 'Officials blame "validation of beneficiary lists."'}`, { loc: ds.d >= 0 ? DCENTER[ds.d] : locOf(S.civic.school), src: ds.src });
+    }
+    // neighbors help each other: strength grows from what people have learned
+    if (age >= 1 && age <= 30 && age % 3 === 0) {
+      const helpers = S.cit.filter(c => !c.away && c.age > 15 && c.help > 0.3 && c.hit !== ds.id);
+      const gap = Math.max(0, ds.need * 1.1 - ds.gov - ds.mutual), m = Math.min(gap, ds.need * 0.15 * helpers.reduce((a, c) => a + c.help * c.help, 0) / Math.max(1, S.cit.filter(c => c.age > 15).length) * (ds.gov < ds.need * 0.5 ? 1.6 : 1));
+      ds.mutual += m;
+      if (age === 9 && helpers.length && ds.mutual > ds.need * 0.2 && !ds.pantry && S.day - (S.lastPantry || -999) > 300) { ds.pantry = true; S.lastPantry = S.day;
+        const org = helpers.reduce((a, c) => c.help + c.aware > a.help + a.aware ? c : a, helpers[0]); org.act = true;
+        const lot = emptyLot(S, ds.d >= 0 ? ds.d : 1); if (lot >= 0) { S.b[lot] = { k: 'pantry', w: 1, d: 1, st: 'ok', until: S.day + 120 }; S.mapVer++; }
+        news(S, 'TOWN', 3, `"Take what you need, give what you can": ${org.first} ${org.fam}'s bamboo cart becomes a community pantry`, `It started with one cart of vegetables and rice. Within a week ${ri(S, 6, 25)} pantries had opened across town. ${S.faiths && S.faiths[0] ? `The ${S.faiths[0].name} opened its hall as a shelter.` : ''}`, { loc: lot >= 0 ? locOf(lot) : DCENTER[1], src: 'pantry' });
+        const m2 = byRole(S, 'mayor'); if (m2 && bloc(m2) !== 'reform' && ch(S, 0.3 + S.impunity * 0.3)) { org.anger = cl(org.anger + 0.3);
+          news(S, 'TOWN', 3, `Police ask pantry organizer ${org.first} ${org.fam} for "affiliations"; posters call the pantries a front`, `Donations doubled the next day. "Does helping people need a permit?" ${org.first} asked.`, { loc: lot >= 0 ? locOf(lot) : DCENTER[1], src: 'pantry' }); for (const c of S.cit) c.help = cl(c.help + 0.01); }
+      }
+    }
+    if (S.day >= ds.end) {
+      ds.phase = 'done';
+      const covered = cl((ds.gov + ds.mutual) / ds.need), govShare = ds.gov / Math.max(1, ds.need);
+      // citizens learn: when the state fails and neighbours step in, helping becomes a habit
+      const lesson = cl(0.5 + (ds.mutual / Math.max(1, ds.need)) * 1.2 - govShare * 0.4 + (ds.stolen > 0 ? 0.15 : 0));
+      for (const c of S.cit) c.help = cl(c.help + 0.12 * (lesson - c.help) * (c.hit === ds.id ? 1.5 : 0.6));
+      S.mutual = avg(S.cit, 'help');
+      const hunger = cl(1 - covered) * 0.25; S.ec.hunger = cl(S.ec.hunger + hunger);
+      if (ds.k !== 'pandemic') for (const c of hit) c.anger = cl(c.anger + (1 - covered) * 0.12 + (ds.stolen > 0 ? 0.05 : 0));
+      for (const c of hit) c.hit = 0;
+      news(S, 'TOWN', 2, `After the ${dlabel(ds)}: ${Math.round(covered * 100)}% of needs met; neighbors gave ${Math.round(ds.mutual / Math.max(1, ds.gov + ds.mutual) * 100)}% of the help`, `The town's own count: ${peso(ds.gov)} in official relief reached families${ds.stolen ? `, ${peso(ds.stolen)} did not` : ''}, and residents' pantries and donations covered ${peso(ds.mutual)}. ${ds.deaths ? `${ds.deaths} lives were lost.` : ''}`, { loc: ds.d >= 0 ? DCENTER[ds.d] : locOf(S.civic.hall) });
+    }
+  }
+  // pandemic waves and lockdown
+  if (S.pandemic) {
+    const P = S.pandemic;
+    if (S.day % 90 === 0 && S.day < P.until) { P.wave++; const v = crisisVictims(S, ri(S, 0, 2) + Math.round((1 - S.services) * 1.5), c => c.age > 50 || ch(S, 0.2), 'illness');
+      S.ec.smes = Math.max(25, S.ec.smes * 0.93);
+      news(S, 'HEALTH', 4, `Wave ${P.wave + 1}: ${v.length * 100} more deaths as the clinic runs out of oxygen`, `Families queue for oxygen refills at dawn. ${S.schemes.some(s => s.k === 'ppe' && !s.found) ? 'Masks bought at four times the market price are stacked unused in the warehouse.' : 'Nurses have not been paid hazard pay in three months.'}`, { loc: locOf(S.civic.clinic), src: 'hospital' }); }
+    if (S.day >= P.until) { S.pandemic = null; S.lockdown = false; news(S, 'HEALTH', 4, `Lockdown lifted: the pandemic is declared over in Heils Pippin`, `Jeepneys are back and the market is open. ${S.cit.filter(c => c.pname && c.age < 18).length ? 'Many children lost a grandparent.' : ''} An audit of every emergency purchase has been promised.`, { loc: locOf(S.civic.plaza) }); }
+  }
+  if (S.drought > 0) { S.drought--; if (S.day % 30 === 0) S.ec.hunger = cl(S.ec.hunger + 0.01); }
+  if (S.ash > 0) S.ash--;
+  for (let i = 0; i < N * N; i++) { const b = S.b[i]; if (b && b.k === 'pantry' && S.day > b.until) { delete S.b[i]; S.mapVer++; } }
+}
+
+Object.assign(EXPOSE, DSCHEME); Object.assign(SCHEME_NAME, DSCHEME_NAME);
+function disView(S) { return { active: S.dis.filter(d => d.phase !== 'done'), recent: S.dis.slice(-8).reverse(), mutual: S.mutual || 0, lockdown: !!S.lockdown, ash: S.ash || 0, drought: S.drought || 0 }; }
 const POPCAP = 1500;
 function houseCount(S) { let n = 0; for (let i = 0; i < N * N; i++) { const b = S.b[i]; if (b && b.k === 'house' && b.st === 'ok') n++; } return n; }
 function mkCit(S, d, age, o) {
   const cls = d === 0 ? 2 : d === 4 || d === 3 ? 0 : (ch(S, 0.5) ? 1 : 0);
   const c = Object.assign({ id: S.nid++, first: pick(S, FIRST), fam: pick(S, SUR), age, gen: 0, pname: null, grudge: null, job: null, d, cls, anger: 0.2, trust: 0.45, mem: 0,
-    aware: cl([0.25, 0.5, 0.75][cls] + (R(S) - 0.5) * 0.4), buy: cl([0.7, 0.35, 0.1][cls] + (R(S) - 0.5) * 0.3), th: cl(0.45 + R(S) * 0.5), act: false, loyal: null, bought: null, home: -1, eff: 0.5, faith: S.faiths ? pickFaith(S, cls === 0) : -1 }, o || {});
+    aware: cl([0.25, 0.5, 0.75][cls] + (R(S) - 0.5) * 0.4), buy: cl([0.7, 0.35, 0.1][cls] + (R(S) - 0.5) * 0.3), th: cl(0.45 + R(S) * 0.5), act: false, loyal: null, bought: null, home: -1, eff: 0.5, help: 0.3, faith: S.faiths ? pickFaith(S, cls === 0) : -1 }, o || {});
   S.cit.push(c); return c;
 }
 /* Town growth: new homes follow population; when lots run out the town sprawls onto farmland. */
@@ -937,7 +1101,8 @@ const INVESTORS = [['Synthetica Holdings', 'dc'], ['NeuralForge Manufacturing', 
 const SECT = { dc: { jobs: [2, 4], power: 0.09, cap: [300, 900], label: 'AI data center' }, bpo: { jobs: [8, 15], power: 0.02, cap: [60, 200], label: 'AI-assisted call center' }, plant: { jobs: [5, 12], power: 0.045, cap: [150, 500], label: 'automated factory' } };
 const hsh = (a, b) => { const x = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return x - Math.floor(x); };
 function econInit(S) {
-  S.lrn = {}; S.migIn = 0; S.migOut = 0;
+  S.lrn = {}; S.migIn = 0; S.migOut = 0; S.dis = []; S.mutual = 0.3;
+  for (const c of S.cit) c.help = 0.15 + hsh(c.id, 5) * 0.3;
   S.ec = { gdp: 2400, growth: 0.04, tax: 0.12, levy: 0.06, evasion: 0.3, debt: 250, rate: 0.065, unemp: 0.1, infl: 0.04, cpi: 1, wage: 1, boost: 1,
     power: 1, outage: 0, outDays: 0, hunger: 0.16, health: [0.9, 0.75, 0.6, 0.35, 0.45], oop: 0.44, edu: 0.5, conf: 0.55, remit: 0, ofw: 0,
     smes: 95, farm: 55, deficit: false, revenue: 0, housing: 0.2, cool: {}, lastEx: [] , gdpY: 2400, nurse: 1, tfr: 2.6 };
@@ -948,7 +1113,8 @@ function econMonth(S) {
   const E = S.ec, LF = adults(S), lf = Math.max(1, LF.length);
   const invJobs = S.inv.filter(i => i.st === 'ok').reduce((a, i) => a + i.jobs, 0);
   const real = E.wage / E.cpi;
-  const demand = lf * 0.46 * (0.85 + 0.3 * S.services) * (1 - 1.6 * Math.max(0, E.tax + E.levy - 0.18)) * (0.8 + 0.25 * real) * (1 + E.remit * 0.004) * (1 - S.protest.share * 0.6) * (1 - E.outage * 0.25);
+  const demand = lf * 0.46 * (0.85 + 0.3 * S.services) * (1 - 1.6 * Math.max(0, E.tax + E.levy - 0.18)) * (0.8 + 0.25 * real) * (1 + E.remit * 0.004) * (1 - S.protest.share * 0.6) * (1 - E.outage * 0.25) * (S.lockdown ? 0.75 : 1);
+  if (!S.drought && !S.ash) E.farm = Math.min(50, E.farm + 0.2);
   E.smes += (demand - E.smes) * 0.06;
   const gov = 20 + S.budget / 60;
   if (!E.lf0) E.lf0 = lf;
@@ -1075,8 +1241,8 @@ function fireIssue(S, is) {
 function step(S) {
   S.day++; const day = S.day, c = cal(day);
   if (c.doy === 0 && day > 0) newYear(S, c.y);
-  weather(S, c.doy);
-  if (S.outbreak > 0) S.outbreak--; else if (ch(S, 0.00035)) { S.outbreak = 160; news(S, 'HEALTH', 4, `Outbreak declared: clinic overwhelmed by fever cases`, `The town declared a health emergency. Emergency procurement rules now allow purchases without public bidding.`, { loc: locOf(S.civic.clinic) }); for (const c2 of S.cit) c2.anger = cl(c2.anger + 0.04); }
+  weather(S, c.doy); rollDisasters(S, c.doy); crisisStep(S);
+  if (S.outbreak > 0) S.outbreak--; else if (ch(S, 0.00035)) { S.outbreak = 160; news(S, 'HEALTH', 4, `Outbreak declared: clinic overwhelmed by fever cases`, `The town declared a health emergency. Emergency procurement rules now allow purchases without public bidding.`, { loc: locOf(S.civic.clinic) }); for (const c2 of S.cit) c2.anger = cl(c2.anger + 0.04);  crisisVictims(S, ri(S, 0, 1), c2 => c2.age < 12 || c2.age > 65, 'illness'); startCrisis(S, 'epidemic', { sev: 0.5, len: 120 }); }
   if (S.cartel > 0) S.cartel--;
   if (day % 30 === 0) econMonth(S);
   if (day % 30 === 15) faithMonth(S);
@@ -1166,10 +1332,11 @@ function restore(txt) {
   for (const c of S.cit) if (c.eff == null) c.eff = 0.5;
   if (S.ec.tfr == null) S.ec.tfr = 2.6;
   if (!S.faiths) initFaiths(S);
+  if (!S.dis) { S.dis = []; for (const c of S.cit) c.help = 0.15 + hsh(c.id, 5) * 0.3; S.mutual = avg(S.cit, 'help'); }
   if (!S.perHouse) S.perHouse = S.cit.length / Math.max(1, houseCount(S));
   return S;
 }
-const ENGINE = 5;
+const ENGINE = 6;
 function minds(S) {
   const X = polX(S, null), clans = Object.keys(S.lrn).filter(k => !k.startsWith('p') && S.lrn[k].net && S.lrn[k].n > 0).map(k => { const b = S.lrn[k], o = fwd(b.net, X).o, q = {}; SKEYS.forEach((sk, i) => q[sk] = o[i]); const ks = Object.keys(b.tried || {});
     const best = ks.length ? ks.reduce((x, y) => q[x] > q[y] ? x : y) : null, worst = ks.length > 1 ? ks.reduce((x, y) => q[x] < q[y] ? x : y) : null;
@@ -1177,6 +1344,6 @@ function minds(S) {
   return { clans, street: cl(fwd(street(S), streetX(S)).o[0]), params: Object.values(S.lrn).filter(b => b.net).length * (12 * 10 + 10 + 10 * 14 + 14) + 55, belief: avg(S.cit, 'eff'), solo: Object.keys(S.lrn).filter(k => k.startsWith('p')).length };
 }
 function faithsView(S) { return { list: liveFaiths(S).map(f => ({ id: f.id, name: f.name, kind: FKIND[f.kind], n: members(S, f).length, tol: f.tol, zeal: f.zeal, col: f.col, bloc: f.bloc, leader: f.leader != null ? (S.cit.find(c => c.id === f.leader) || {}).first : null, exposed: f.exposed, born: f.born })).sort((a, b) => b.n - a.n), none: S.cit.filter(c => c.faith < 0).length, heat: Object.values(S.heat).reduce((a, b) => a + b, 0), law: S.flaw, total: S.faiths.length }; }
-const API = { faithsView, minds, houseCount, snapshot, restore, ENGINE, SECT, ISSUES, N, TERM, YEAR, DAY_MIN, EPOCH, DISTRICTS, DCENTER, PARTIES, SOURCES, create, step, advance, gameNow, fmt, cal, peso, pname, ptitle, inOffice, byRole, indicators, nextElectionDay, bloc, idx, pol };
+const API = { disView, faithsView, minds, houseCount, snapshot, restore, ENGINE, SECT, ISSUES, N, TERM, YEAR, DAY_MIN, EPOCH, DISTRICTS, DCENTER, PARTIES, SOURCES, create, step, advance, gameNow, fmt, cal, peso, pname, ptitle, inOffice, byRole, indicators, nextElectionDay, bloc, idx, pol };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.HP = API;
 })(this);
