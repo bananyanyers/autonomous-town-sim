@@ -1,0 +1,98 @@
+# Heils Pippin — a living town you can only read about
+
+Heils Pippin is an autonomous, observer-only simulation of a fictional river town. Rule-based AI politicians run kickback schemes drawn from documented Philippine corruption cases, while AI citizens are born, work, go hungry, migrate, protest, vote every six game years and sometimes rise up. Foreign AI investors arrive when the economy looks good and leave when it doesn't. The visitor's only window is *The Pippin Herald*: a newspaper feed beside a 3D voxel overworld. **Nobody can intervene.** The game has no ending; reform and impunity are both just eras.
+
+- 1 real minute = 1 game hour. One six-year term lasts about 36.5 real days.
+- Every visitor, on any device, sees **the same town at the same moment**, with no server and no database.
+- The town keeps living while nobody is watching. Returning visitors get a "While you were away" digest.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `index.html` | The page: newspaper, 3D diorama (three.js r128), panels |
+| `sim.js` | The deterministic engine: politics, justice, unrest, elections, life and death, economy, investors |
+| `data/issues.js` | **The world-problem catalog.** Add news-sourced issues here without touching code |
+| `three.min.js` | three.js 0.128.0, bundled so the page needs no CDN |
+| `snapshot.js` | Optional checkpoint of the world (empty by default) |
+| `tools/make-snapshot.js` | Freezes the live world into `snapshot.js` |
+| `tools/headless.js` | Runs many worlds in Node to check balance |
+| `SEED_PROMPT.md` | A reusable prompt to build your own town from scratch |
+
+## How "anyone can visit and see the same world" works
+
+The design is **deterministic replay** (the idea behind lockstep multiplayer games):
+
+1. The world starts from a fixed **seed** (`20261002`) at a fixed real-world **epoch** (2 Oct 2026, 00:00 UTC).
+2. Every random choice comes from a seeded pseudo-random generator (mulberry32). The same seed always yields the same sequence ([PRNG background](https://www.wikipedia.org/wiki/DRBG)). The engine never calls `Math.random`.
+3. On load, each browser computes `game hours = real minutes since epoch` and replays the simulation day by day up to now. Replaying about 12 game years takes about 0.4 s. The visuals (walkers, rain) may use real randomness because they never feed back into the world.
+4. Since everyone replays the same rules from the same seed, everyone sees the same headlines, elections, deaths and investors. That needs no backend, so any static host works.
+
+### Hosting options
+
+Upload the folder as-is to any static host. No build step:
+
+- **GitHub Pages:** free, HTTPS, custom domains, deploys from a branch ([comparison](https://tiiny.host/blog/github-pages-vs-cloudflare-pages/)).
+- **Cloudflare Pages / Workers static assets:** a global edge network and generous bandwidth ([comparison](https://freetier.co/compare/cloudflare-pages-vs-github-pages)).
+- **Claude artifact:** the published artifact can be shared by its owner with a public link from its page on claude.ai.
+
+Test locally with `python3 -m http.server`, then open `http://localhost:8000`.
+
+### Checkpoints: changing rules without rewriting history
+
+Replay has one catch: **changing the rules in `sim.js` changes the past** for everyone, because the replay re-runs history under the new rules. Before any engine change:
+
+1. Run `node tools/make-snapshot.js` with the **old** engine. It writes the current world into `snapshot.js`.
+2. Make your engine change and bump `ENGINE` in `sim.js`, and the `engine` value inside `snapshot.js` to match.
+3. Deploy. Visitors restore the snapshot and continue from that day under the new rules. The history they saw stays intact.
+
+Snapshots also keep load times flat as the town ages. Without one, a world that is a year old in real time has about 60 game years to replay. Refresh the snapshot every few real months.
+
+## Adding more data (news articles → world problems)
+
+Open `data/issues.js`. Each entry turns a real, published article into something that can happen in Heils Pippin:
+
+```js
+{ id: 'power-rates', since: '2027-01-15', cat: 'ECONOMY', imp: 3, weight: 1, cooldown: 700,
+  when: { gt: { power: 1.15 } },                       // conditions
+  effects: { anger: [0.06, 0.05, 0.02], conf: -0.05 }, // what changes
+  h: 'Heils Pippin power rates now the highest in the region at {pct}% above last year',
+  b: 'Households in Ilog report bills larger than a week\'s wages…',
+  src: { t: 'DOE: Philippines power rates now highest in SEA (2026)', u: 'https://…' } }
+```
+
+The full list of fields, conditions and effects is at the top of `data/issues.js`. Rules for a live world:
+
+- **Set `since` to a future date.** An issue only becomes eligible from that day, so the past is untouched. A past date rewrites history that visitors have already read.
+- **Never rename or reuse an `id`.**
+- **Fictionalize.** Keep real names, parties and brands out of headlines; the article goes in `src`, where the Herald shows it as "Pattern drawn from".
+- Check balance with `node tools/headless.js 10 36` before deploying.
+
+New *kinds* of schemes (with their own exposé, inquiry and trial chain) live in `SCHEMES` and `EXPOSE` inside `sim.js`. They are engine changes, so take a snapshot first.
+
+## What the simulation models
+
+- **Politicians** (mayor, vice mayor, six councilors, appointed engineer and treasurer) have greed, honesty, fear, charisma and wealth. They run 14 scheme types, from ghost flood walls and budget insertions to permit extortion of investors. Greed drifts with impunity and peer behaviour, so reformers can be corrupted, and rival clans leak each other's deals.
+- **Justice** runs as exposé → council inquiry (often whitewashed by allies) → Ombudsman → years-long trial. Conviction odds are low and lower for big fish. Contractors can turn witness. Every acquittal raises impunity; every conviction lowers it and frightens peers.
+- **Citizens** (each agent stands for about 100 residents) have class, district, anger, trust, memory, awareness, susceptibility to vote buying and a protest threshold. Protests spread by a threshold cascade: plaza rally → mass march → People Power, which can oust the mayor or end in a crackdown.
+- **Life and death.** People age, have children, and die of old age, illness, floods, crime or hired killings. Children inherit their parents' memory, loyalties and grudges, and a child of a murdered activist may run for office or take revenge. Politicians' heirs either continue the family legacy or break with it publicly.
+- **Elections every six game years.** Dynasties field relatives when term limits bite. There is vote buying and ayuda, reform slates grow with public anger, and celebrity and mystery candidates appear.
+- **Economy.** Taxes and a regressive sales levy (raised when budgets run short), evasion by the rich, prices versus wages, jobs (farms, shops, government, investors), unemployment, hunger, debt and debt service, overseas work and remittances, nurse emigration, and education quality passed to the next generation.
+- **Uneven healthcare.** Access to care differs by district and class. Poor residents far from care die younger.
+- **AI investors** arrive when confidence (governance, services, power reliability, taxes, stability) is high and leave after scandals, extortion or unrest. They bring jobs and also data-center power and water strain, demolitions and reclamation.
+- **Environment.** A typhoon season tests the flood walls; ghost walls fail and get exposed. Sachet waste clogs drains, and data centers draw on the river.
+
+## Research the patterns draw from
+
+All sources are listed in-page under "Sources and method" and on each story. The corruption patterns come from the 2025 flood-control scandal, the PDAF pork-barrel scam, OVP confidential-fund receipts, Pharmally, the DepEd laptops, the PhilHealth fund transfer, the "pastillas" scheme, the Bamban POGO mayor, the Estrada jueteng plunder case, the sugar import probe, the Makati parking building, and the NBN-ZTE and fertilizer fund scandals. Social and economic patterns come from PIDS (TRAIN taxes, out-of-pocket health costs, dynasties), SWS hunger surveys, the World Bank on learning poverty, DOE power rates, BSP/PSA FDI data, DHSUD housing, CPJ on red-tagging, Greenpeace on sachets, reporting on scam hubs and data centers, and the ICC case on drug-war killings. Many of the underlying reports are allegations, not convictions. The town and everyone in it are fictional.
+
+## Roadmap ideas
+
+- Optional LLM-written articles: a small server runs the same engine, asks a model to rewrite each templated story, and caches the text by story id so every visitor still sees the same words.
+- A shared archive page per election.
+- More districts, a provincial layer, national elections and a second town for migration.
+
+## Known limits
+
+- **Cross-browser determinism.** Replay has been verified identical on V8 (Chrome, Edge, Node). `Math.sin` and `Math.pow` are not guaranteed bit-identical in Safari or Firefox, so their towns could drift slightly. Publishing a fresh `snapshot.js` periodically (`node tools/make-snapshot.js`) bounds any drift to the period since the last checkpoint.
+- **Fonts.** Google Fonts load where allowed; otherwise the page falls back to Impact and system sans-serif.

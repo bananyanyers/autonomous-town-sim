@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heils Pippin</title>
+<meta name="claude:search" content="An autonomous, observer-only simulation of a fictional river town where rule-based politicians run kickback schemes, AI investors come and go with the economy, and citizens are born, age, remember, protest, vote every six game years and sometimes rise up. A 3D voxel town in an orbiting overworld view sits beside a tabloid-style newspaper feed, the only thing the viewer can interact with. One real minute is one game hour, and the world keeps living while the page is closed. A political sim, god-game without the god, living diorama.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a provincial tabloid covering a town that runs itself — urgent, wry, never cartoonish about the harm.
+   IDEA: the morning paper laid beside a living tabletop diorama; you can read, you cannot touch.
+   PICTURE: an orbiting voxel river town — dikes, ghost-project signboards, mansions, crowds, typhoons, day and night.
+   COLOUR and TYPE: newsprint white and ink black, masthead red, signboard yellow; Oswald headlines, Libre Franklin text.
+   LAYOUT: masthead and vital-signs strip; diorama left, paper right; below, the town hall, the gauges, the chronicle, the sources. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121314);--ink:light-dark(#151515,#ecebe7);--mute:light-dark(#5d5f63,#a3a5a9);--rule:light-dark(#e3e1dc,#2a2c2f);--card:light-dark(#f6f5f2,#1b1d1f);--red:#d4202a;--yel:#ffcc00;--grn:#1f9d55;--blu:#2f6fd6;--org:#e8772e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Oswald,Impact,sans-serif;font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+button{font:inherit;color:inherit}
+.mast{background:var(--red);color:#fff;display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 24px;padding:14px max(3vw,16px) 12px}
+.mast h1{font-size:clamp(32px,5vw,52px);letter-spacing:.5px}
+.mast p{margin:0 0 4px;font-size:14px;opacity:.92;max-width:46ch}
+.clock{margin-left:auto;text-align:right;font-variant-numeric:tabular-nums}
+.clock b{display:block;font:700 24px/1 Oswald,sans-serif}.clock span{font-size:13px;opacity:.9}
+.vitals{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid var(--rule)}
+.vital{flex:1 1 140px;padding:10px max(1.4vw,12px);border-right:1px solid var(--rule)}
+.vital small{display:block;font-size:13px;color:var(--mute)}.vital b{font:700 20px/1.2 Oswald,sans-serif;white-space:nowrap}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 400px;border-bottom:1px solid var(--rule)}
+.world{position:relative;height:min(74vh,760px);min-height:420px;background:#87c3e8;overflow:hidden}
+.world canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;left:12px;top:12px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+.chip{background:rgba(10,12,14,.72);color:#fff;border-radius:4px;padding:4px 9px;font-size:13px;font-weight:600;white-space:nowrap}
+.chip.y{background:var(--yel);color:#111}.chip.r{background:var(--red)}
+.lbl{position:absolute;transform:translate(-50%,-50%);font:700 13px Oswald,sans-serif;color:#fff;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.6);pointer-events:none;white-space:nowrap}
+.pin{position:absolute;width:22px;height:22px;margin:-30px 0 0 -11px;pointer-events:none;display:none}
+.pin::before{content:"";position:absolute;inset:0;border-radius:50% 50% 50% 0;background:var(--yel);border:3px solid #111;transform:rotate(-45deg)}
+.pin::after{content:"";position:absolute;left:50%;top:100%;width:30px;height:10px;margin:8px 0 0 -15px;border-radius:50%;border:2px solid var(--yel);animation:ring 1.4s infinite}
+@keyframes ring{from{transform:scale(.4);opacity:1}to{transform:scale(1.6);opacity:0}}
+.meter{position:absolute;left:12px;right:12px;bottom:12px;background:rgba(10,12,14,.74);color:#fff;border-radius:6px;padding:8px 12px;max-width:560px}
+.meter p{margin:0 0 6px;font-size:13px;display:flex;justify-content:space-between;gap:8px}
+.bar2{display:flex;height:10px;border-radius:5px;overflow:hidden;background:#333}.bar2 i{display:block;background:var(--org)}.bar2 u{display:block;background:var(--grn);margin-left:auto}
+.paper{display:flex;flex-direction:column;max-height:min(74vh,760px);min-height:420px;border-left:1px solid var(--rule)}
+.paper header{padding:12px 16px 8px;border-bottom:3px double var(--ink)}
+.paper header h2{font-size:26px}
+.filters{display:flex;gap:6px;overflow-x:auto;padding:8px 16px;border-bottom:1px solid var(--rule);scrollbar-width:none}
+.filters button{flex:none;border:1px solid var(--rule);background:var(--bg);border-radius:20px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;min-height:34px}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.feed{overflow-y:auto;flex:1;padding:0 16px 16px}
+.lead{padding:14px 0;border-bottom:1px solid var(--rule)}
+.n{border-bottom:1px solid var(--rule);padding:12px 0;cursor:pointer}
+.n:focus-visible,.filters button:focus-visible,.more:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.k{font-size:13px;color:var(--mute);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tag{font-weight:800;color:#fff;background:#555;padding:1px 6px;border-radius:3px;font-size:12px}
+.t-EXPOSÉ,.t-CRIME{background:var(--red)}.t-COURT,.t-INQUIRY{background:#6b3fa0}.t-PROTEST{background:#c0392b}.t-ELECTION{background:var(--blu)}.t-WEATHER{background:#1f7a8c}.t-OBITUARY{background:#222}.t-COUNCIL,.t-POLITICS{background:var(--org)}.t-ECONOMY,.t-MARKET{background:#0d7a5f}.t-ENVIRONMENT{background:#4d7c2a}.t-HEALTH,.t-SCHOOLS{background:#b0306a}
+.n h3{font-size:19px;margin-top:4px}.lead h3{font-size:28px}.n.new h3::before{content:"NEW ";color:var(--red)}
+.n .body{display:none;margin:8px 0 0;font-size:15px}.n.open .body{display:block}
+.n .src{font-size:13px;margin-top:8px;color:var(--mute)}.n .src a{color:inherit}
+.more{width:100%;margin:12px 0;padding:10px;border:1px solid var(--rule);background:var(--card);border-radius:6px;cursor:pointer;min-height:44px;font-weight:600}
+.band{padding:clamp(24px,3vw,44px) max(3vw,16px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,40px);border-bottom:1px solid var(--rule)}
+.band h2{font-size:26px;margin-bottom:10px}.band p.d{color:var(--mute);font-size:14px;margin:-4px 0 12px}
+.off{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;padding:8px 0;border-top:1px solid var(--rule);font-size:14px;align-items:baseline}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}.off b{font-weight:600}.off .r{grid-column:2/4;color:var(--mute);font-size:13px}.off .w{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.g{margin:0 0 10px}.g p{display:flex;justify-content:space-between;margin:0 0 3px;font-size:14px}.g p span{font-variant-numeric:tabular-nums}
+.track{height:8px;background:var(--card);border-radius:4px;overflow:hidden}.track i{display:block;height:100%;background:var(--ink)}
+.spark{width:100%;height:110px;display:block;margin-top:6px}
+.chron{list-style:none;margin:0;padding:0;font-size:14px}.chron li{padding:7px 0;border-top:1px solid var(--rule)}.chron b{font-family:Oswald,sans-serif;font-weight:500}
+details.src{padding:20px max(3vw,16px);font-size:14px}details.src summary{cursor:pointer;font:700 20px Oswald,sans-serif}details.src li{margin:4px 0}
+footer{padding:16px max(3vw,16px) 28px;color:var(--mute);font-size:13px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:5}
+.modal.on{display:flex}.modal>div{background:var(--bg);max-width:560px;width:100%;max-height:86vh;overflow:auto;border-radius:8px;border-top:8px solid var(--red);padding:22px}
+.modal h2{font-size:30px;margin-bottom:8px}.modal li{margin:6px 0}.modal button{margin-top:14px;background:var(--red);color:#fff;border:0;border-radius:6px;padding:10px 18px;font-weight:700;min-height:44px;cursor:pointer}
+.err{position:absolute;inset:0;display:none;align-items:center;justify-content:center;color:#fff;background:#24323a;padding:20px;text-align:center}
+@media(max-width:1000px){.grid{grid-template-columns:1fr}.paper{border-left:0;max-height:none}.feed{max-height:70vh}.band{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){.world{height:56vh;min-height:320px}.band{grid-template-columns:1fr}.clock{margin-left:0;text-align:left}.vital{flex-basis:50%}.meter{right:12px}}
+@media(prefers-reduced-motion:reduce){.pin::after{animation:none}}
+</style>
+</head>
+<body>
+<header class="mast">
+  <div><h1>The Pippin Herald</h1><p>Heils Pippin's only newspaper. The town governs, schemes, floods, mourns and votes on its own. You may read. You may not intervene.</p></div>
+  <div class="clock"><b id="ck">--:--</b><span id="cd">Loading the town…</span><br><span>1 real minute = 1 hour in Heils Pippin</span></div>
+</header>
+<div class="vitals" id="vitals"></div>
+<div class="grid">
+  <section class="world" id="world" aria-label="Overworld view of Heils Pippin">
+    <canvas id="cv"></canvas>
+    <div class="hud" id="hud"></div>
+    <div id="labels"></div>
+    <div class="pin" id="pin"></div>
+    <div class="meter"><p><span>Will the politicians corrupt themselves, or will the people rise?</span></p>
+      <div class="bar2"><i id="mc"></i><u id="mp"></u></div>
+      <p style="margin:5px 0 0"><span id="mcl">Corruption</span><span id="mpl">People</span></p></div>
+    <div class="err" id="err">The 3D view could not start in this browser. The town still runs, and the paper reports it.</div>
+  </section>
+  <aside class="paper">
+    <header><h2>Latest from Heils Pippin</h2><div class="k" id="era"></div></header>
+    <div class="filters" id="filters" role="toolbar" aria-label="Filter stories"></div>
+    <div class="feed" id="feed" aria-live="polite"></div>
+  </aside>
+</div>
+<section class="band">
+  <div><h2>Town hall</h2><p class="d">Declared wealth is what officials file. Lifestyle is what the Herald's reporters see.</p><div id="roster"></div></div>
+  <div><h2>Vital signs</h2><p class="d">How the town feels and how its watchdogs hold up, measured at the latest day.</p><div id="gauges"></div>
+    <svg class="spark" id="spark" role="img" aria-label="Money stolen per year"></svg><p class="d" id="sparkcap" style="margin-top:4px"></p></div>
+  <div><h2>Chronicle</h2><p class="d">Elections every six years, and the days the town will remember.</p><ul class="chron" id="chron"></ul></div>
+</section>
+<section class="band econ">
+  <div><h2>The economy</h2><p class="d">Heils Pippin runs its own economy: taxes, prices, wages, jobs, debt and money sent home from abroad.</p><div id="econ"></div></div>
+  <div><h2>Who gets care</h2><p class="d">Chance of reaching a doctor in time, by district. Burol has a private hospital; Ilog and Bukid have a clinic with no night shift.</p><div id="care"></div></div>
+  <div><h2>AI investors</h2><p class="d">Foreign AI-run firms arrive when the town looks stable and leave when it doesn't.</p><div id="inv"></div></div>
+</section>
+<details class="src"><summary>Sources and method</summary>
+  <p>Heils Pippin and everyone in it are fictional. Each scheme follows a pattern from publicly reported Philippine cases, scaled down to a town. Many of those reports are allegations, not convictions; no real person is depicted. Politicians and citizens are rule-based agents with greed, fear, honesty, charisma, anger, trust, awareness and memory. They are born, inherit their parents' memories and grudges, age and die. The world is replayed from a fixed seed and the real clock, so every reader sees the same Heils Pippin, and it keeps going while this page is closed.</p>
+  <ul id="srcs"></ul></details>
+<footer>A fiction about patterns, not people. Made as a living study of how institutions decay, how impunity compounds, and what it takes for citizens to push back.</footer>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mh"><div><h2 id="mh"></h2><div id="mb"></div><button id="mx">Read the paper</button></div></div>
+
+<script src="data/issues.js"></script>
+<script src="sim.js"></script>
+<script src="snapshot.js" onerror="void 0"></script>
+<script src="three.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const SEED = 20261002;
+const S = window.HP_SNAPSHOT && window.HP_SNAPSHOT.engine === HP.ENGINE ? HP.restore(window.HP_SNAPSHOT) : HP.create(SEED);
+let now = HP.gameNow(Date.now());
+HP.advance(S, Math.max(now.day, S.day));
+const visible = n => n.day < now.day || (n.day === now.day && n.hr <= now.hr);
+
+/* ---------------- Paper ---------------- */
+const FILTERS = [['All', null], ['Scandals', ['EXPOSÉ', 'BUDGET', 'TECH', 'FARMS']], ['Courts', ['COURT', 'INQUIRY']], ['Streets', ['PROTEST']], ['Elections', ['ELECTION', 'POLITICS', 'COUNCIL']], ['Economy', ['ECONOMY', 'MARKET', 'HEALTH', 'SCHOOLS', 'ENVIRONMENT']], ['Life and death', ['OBITUARY', 'CRIME']], ['Weather', ['WEATHER']]];
+let filt = 0, shown = 40, openId = null, seenIds = new Set(), lastVisCount = 0;
+$('filters').innerHTML = FILTERS.map((f, i) => `<button aria-pressed="${i === 0}" data-i="${i}">${f[0]}</button>`).join('');
+$('filters').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; filt = +b.dataset.i; shown = 40; for (const x of $('filters').children) x.setAttribute('aria-pressed', x === b); renderFeed(); });
+function storyHTML(n, lead) {
+  const src = n.src && HP.SOURCES[n.src];
+  return `<article class="n${lead ? ' lead' : ''}${openId === n.id ? ' open' : ''}${seenIds.has(n.id) ? '' : ' new'}" tabindex="0" data-id="${n.id}">
+    <div class="k"><span class="tag t-${esc(n.cat)}">${esc(n.cat)}</span><span>${esc(HP.fmt(n.day, n.hr))}</span></div>
+    <h3>${esc(n.h)}</h3><div class="body"><p style="margin:0">${esc(n.b)}</p>
+    ${src ? `<p class="src">Pattern drawn from: <a href="${esc(src.u)}" target="_blank" rel="noopener">${esc(src.t)}</a></p>` : ''}</div></article>`;
+}
+function renderFeed() {
+  const cats = FILTERS[filt][1];
+  const vis = S.news.filter(n => visible(n) && (!cats || cats.includes(n.cat))).sort((a, b) => b.day - a.day || b.hr - a.hr || b.id - a.id);
+  const lead = !cats && vis.find(n => n.imp >= 4 && now.day - n.day < 45);
+  const rest = vis.filter(n => n !== lead).slice(0, shown);
+  $('feed').innerHTML = (lead ? storyHTML(lead, true) : '') + rest.map(n => storyHTML(n)).join('') +
+    (vis.length > shown + 1 ? `<button class="more" id="more">Older stories (${vis.length - shown - 1} more)</button>` : (vis.length ? '' : '<p class="k" style="padding:16px 0">No stories in this section yet.</p>'));
+}
+function openStory(el) {
+  const id = +el.dataset.id, n = S.news.find(x => x.id === id); if (!n) return;
+  openId = openId === id ? null : id; seenIds.add(id); el.classList.remove('new');
+  for (const a of $('feed').querySelectorAll('.n.open')) if (a !== el) a.classList.remove('open');
+  el.classList.toggle('open', openId === id);
+  if (n.loc && openId === id) focusOn(n.loc, 14);
+}
+$('feed').addEventListener('click', e => { if (e.target.id === 'more') { shown += 40; renderFeed(); return; } if (e.target.closest('a')) return; const el = e.target.closest('.n'); if (el) openStory(el); });
+$('feed').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('n')) { e.preventDefault(); openStory(e.target); } });
+$('srcs').innerHTML = Object.values(HP.SOURCES).map(s => `<li><a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.t)}</a></li>`).join('');
+
+function partyColor(p) { return HP.PARTIES[p.party] ? HP.PARTIES[p.party].color : '#888'; }
+function renderPanels() {
+  const I = HP.indicators(S);
+  const nextE = HP.nextElectionDay(S.day), msLeft = HP.EPOCH + nextE * HP.DAY_MIN * 60000 - Date.now();
+  const dd = Math.floor(msLeft / 864e5), hh = Math.floor(msLeft % 864e5 / 36e5);
+  const off = HP.inOffice(S);
+  const V = [['Era', I.era], ['Next election', S.campaign ? `Campaign · ${dd}d ${hh}h` : `${dd}d ${hh}h real time`], ['Stolen this term', HP.peso(S.stolenTerm)], ['Stolen since founding', HP.peso(S.stolen)], ['Recovered by courts', HP.peso(S.recovered)], ['Residents', (S.cit.length * 100).toLocaleString('en-US')], ['Jobless', Math.round(S.ec.unemp * 100) + '%'], ['Families hungry', Math.round(S.ec.hunger * 100) + '%'], ['Term', `${S.term} · ${S.uprisings} uprising${S.uprisings === 1 ? '' : 's'}`]];
+  $('vitals').innerHTML = V.map(v => `<div class="vital"><small>${v[0]}</small><b>${esc(v[1])}</b></div>`).join('');
+  $('era').innerHTML = `<span class="tag" style="background:#111">${esc(I.era)}</span><span>Next vote: ${esc(HP.fmt(nextE))}</span>`;
+  const RO = { mayor: 'Mayor', vm: 'Vice Mayor', coun: 'Councilor', eng: 'Town Engineer', treas: 'Treasurer' }, ORD = ['mayor', 'vm', 'coun', 'eng', 'treas'];
+  const susp = S.pols.filter(p => p.status === 'susp' && p.role);
+  $('roster').innerHTML = off.concat(susp).sort((a, b) => ORD.indexOf(a.role) - ORD.indexOf(b.role)).map(p => `<div class="off"><span class="dot" style="background:${partyColor(p)}"></span><b>${esc(HP.pname(p))}</b><span class="w">${HP.peso(p.wealth)}</span>
+    <span class="r">${RO[p.role]} · ${esc(HP.PARTIES[p.party].name)} · age ${p.age}${p.clan ? ' · ' + esc(p.clan) + ' clan' : ''}${p.status === 'susp' ? ' · suspended' : ''} · declared ${HP.peso(p.declared)}${p.known ? ' · ' + p.known + ' scandal' + (p.known > 1 ? 's' : '') : ''}${p.legacy === 'end' ? ' · broke with family' : ''}</span></div>`).join('') +
+    `<p class="d" style="margin-top:10px">Behind bars: ${S.pols.filter(p => p.status === 'jail').length} · In hiding abroad: ${S.pols.filter(p => p.status === 'exile').length} · Officials and heirs who have died: ${S.pols.filter(p => p.status === 'dead').length}</p>`;
+  const G = [['Public anger', I.anger, '#c0392b'], ['Trust in officials', I.trust, '#2f6fd6'], ['Impunity', S.impunity, '#e8772e'], ['Audit strength', S.audit, '#1f9d55'], ['Press freedom', S.press, '#1f9d55'], ['Seats held by political families', I.dyn, '#7a5c2e'], ['People in the streets', Math.min(1, I.protest * 3), '#c0392b']];
+  $('gauges').innerHTML = G.map(g => `<div class="g"><p>${g[0]}<span>${Math.round(g[1] * 100)}%</span></p><div class="track"><i style="width:${Math.round(g[1] * 100)}%;background:${g[2]}"></i></div></div>`).join('');
+  drawSpark();
+  const E = S.ec, gbar = (l, v, c, txt) => `<div class="g"><p>${l}<span>${txt != null ? txt : Math.round(v * 100) + '%'}</span></p><div class="track"><i style="width:${Math.max(0, Math.min(100, Math.round(v * 100)))}%;background:${c}"></i></div></div>`;
+  $('econ').innerHTML = gbar('Unemployment', E.unemp * 2, '#c0392b', Math.round(E.unemp * 100) + '%') + gbar('Inflation', E.infl * 5, '#e8772e', (E.infl * 100).toFixed(1) + '% a year') + gbar('Tax take on business and sales', (E.tax + E.levy) * 2.5, '#7a5c2e', Math.round((E.tax + E.levy) * 100) + '%') + gbar('Tax evaded by the rich', E.evasion, '#7a5c2e') +
+    gbar('Electricity price vs. founding', (E.power - 0.8) / 1.2, '#e8772e', '×' + E.power.toFixed(2)) + gbar('Families hungry', E.hunger, '#c0392b') + gbar('Working abroad', E.ofw * 4, '#2f6fd6', Math.round(E.ofw * 100) + '% of residents') +
+    `<p class="d" style="margin-top:10px">Economy ${HP.peso(E.gdp)} a year, ${E.growth >= 0 ? 'growing' : 'shrinking'} ${(Math.abs(E.growth) * 100).toFixed(1)}%. Budget ${HP.peso(S.budget)}. Debt ${HP.peso(E.debt)}${E.debtService ? ', costing ' + HP.peso(E.debtService) + ' a year' : ''}.</p>`;
+  $('care').innerHTML = HP.DISTRICTS.map((d, i) => gbar(d, E.health[i], E.health[i] > 0.6 ? '#1f9d55' : E.health[i] > 0.4 ? '#e8772e' : '#c0392b')).join('') + `<p class="d" style="margin-top:10px">Families pay ${Math.round(E.oop * 100)}% of health costs out of pocket. Poor residents far from care die younger in the simulation.</p>`;
+  const invs = S.inv.slice().reverse().slice(0, 8);
+  $('inv').innerHTML = gbar('Investor confidence', E.conf, E.conf > 0.5 ? '#1f9d55' : '#c0392b') + (invs.map(i => `<div class="off"><span class="dot" style="background:${i.st === 'gone' ? '#999' : '#0d7a5f'}"></span><b>${esc(i.name)}</b><span class="w">${i.st === 'gone' ? 'left' : i.st === 'build' ? 'building' : (i.jobs * 100) + ' jobs'}</span><span class="r">${esc(HP.SECT[i.s].label)} · arrived ${esc(HP.fmt(i.day))}</span></div>`).join('') || '<p class="d">No foreign investor has trusted the town yet.</p>');
+  const tot = I.power.corrupt + I.power.people || 1, c = I.power.corrupt / tot * 100;
+  $('mc').style.width = c + '%'; $('mp').style.width = (100 - c) + '%';
+  $('mcl').textContent = `Corruption ${Math.round(c)}%`; $('mpl').textContent = `People ${Math.round(100 - c)}%`;
+  const ups = S.news.filter(n => visible(n) && (/FLEES|Crackdown|GUILTY|PEOPLE POWER|pulls out|breaks with/.test(n.h) || (n.cat === 'CRIME' && n.imp >= 5)));
+  const items = S.elections.map(e => ({ day: e.day, t: `<b>Year ${HP.cal(e.day).y} election.</b> ${esc(e.mayor)} (${esc(e.party)}) wins. Families ${e.dyn}/8 seats, reformers ${e.ref}/8.` }))
+    .concat(ups.map(n => ({ day: n.day, t: `<b>${esc(HP.fmt(n.day))}.</b> ${esc(n.h)}` }))).sort((a, b) => b.day - a.day).slice(0, 12);
+  $('chron').innerHTML = items.map(i => `<li>${i.t}</li>`).join('') || '<li>The town is young.</li>';
+}
+function drawSpark() {
+  const sv = $('spark'), W = sv.clientWidth || 300, H = sv.clientHeight || 110, h = S.hist.slice(-24);
+  if (!h.length) { sv.innerHTML = ''; return; }
+  const mx = Math.max(...h.map(x => x.stolen), 1), bw = W / h.length;
+  sv.innerHTML = h.map((x, i) => { const bh = Math.max(1, x.stolen / mx * (H - 22)); return `<rect x="${(i * bw + 1).toFixed(1)}" y="${(H - 16 - bh).toFixed(1)}" width="${Math.max(1, bw - 2).toFixed(1)}" height="${bh.toFixed(1)}" fill="${x.corr > 0.12 ? '#d4202a' : '#e8772e'}"/>`; }).join('') +
+    `<text x="0" y="${H - 2}" font-size="12" fill="currentColor">Year ${h[0].y}</text><text x="${W}" y="${H - 2}" font-size="12" text-anchor="end" fill="currentColor">Year ${h[h.length - 1].y}</text>`;
+  const last = h[h.length - 1];
+  $('sparkcap').textContent = `Money lost to schemes each year. Year ${last.y}: ${HP.peso(last.stolen)}, ${Math.round(last.corr * 100)}% of the budget. Peak ${HP.peso(mx)}.`;
+}
+
+/* ---------------- Away digest ---------------- */
+let seen = null; try { seen = +localStorage.getItem('hp-seen') || null; } catch (e) {}
+function saveSeen() { try { localStorage.setItem('hp-seen', String(Math.floor(now.hours))); } catch (e) {} }
+function modal(h, body) { $('mh').textContent = h; $('mb').innerHTML = body; $('modal').classList.add('on'); $('mx').focus(); }
+$('mx').addEventListener('click', () => $('modal').classList.remove('on'));
+$('modal').addEventListener('keydown', e => { if (e.key === 'Escape') $('modal').classList.remove('on'); });
+if (seen && now.hours - seen > 30) {
+  const d0 = Math.floor(seen / 24), h0 = Math.floor(seen % 24);
+  const ev = S.news.filter(n => visible(n) && (n.day > d0 || (n.day === d0 && n.hr > h0)));
+  const top = ev.filter(n => n.imp >= 3).sort((a, b) => b.imp - a.imp || b.day - a.day).slice(0, 10);
+  const gh = Math.round(now.hours - seen);
+  modal('While you were away', `<p>${gh >= 48 ? Math.round(gh / 24) + ' days' : gh + ' hours'} passed in Heils Pippin. The Herald printed ${ev.length} stories.</p><ul>${top.map(n => `<li><b>${esc(HP.fmt(n.day))}</b> — ${esc(n.h)}</li>`).join('')}</ul>`);
+  for (const n of S.news) if (n.day < d0) seenIds.add(n.id);
+} else if (!seen) {
+  modal('Welcome to Heils Pippin', `<p>A river town of about ${(S.cit.length * 100).toLocaleString('en-US')} people, run for three generations by political families. Every official and citizen is a simulated agent with greed, fear, memory and a family. The town runs its own economy: taxes, prices, jobs, debt, overseas workers, uneven healthcare and foreign AI investors who come and go.</p><p>The town lives on its own: one real minute is one hour there. Schemes are hatched, typhoons test the flood walls, reporters dig, courts take years, citizens are born, grow up remembering what happened to their parents, march, and every six years they vote.</p><p><b>You can only read the news.</b> Open a story to see where it happened.</p>`);
+  for (const n of S.news) if (now.day - n.day > 20) seenIds.add(n.id);
+} else for (const n of S.news) if (now.day - n.day > 3) seenIds.add(n.id);
+saveSeen();
+
+/* ---------------- 3D diorama ---------------- */
+let R3 = null, focus = null;
+function focusOn(loc, sec) { focus = { x: loc[0] + 0.5, z: loc[1] + 0.5, until: performance.now() + sec * 1000 }; }
+try { if (!window.THREE) throw 0; R3 = initWorld(); } catch (e) { $('err').style.display = 'flex'; }
+
+function initWorld() {
+  const cv = $('cv'), N = HP.N;
+  const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  const scene = new THREE.Scene();
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
+  const hemi = new THREE.HemisphereLight(0xdfefff, 0x4a5a3a, 0.65); scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xffffff, 0.8); scene.add(sun);
+  const geo = new THREE.BoxGeometry(1, 1, 1);
+  const MAX = 42000;
+  const stat = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial(), MAX); scene.add(stat);
+  const winMat = new THREE.MeshBasicMaterial({ color: 0x3a4a5a }); const wins = new THREE.InstancedMesh(geo, winMat, 6000); scene.add(wins);
+  const M = new THREE.Matrix4(), Cc = new THREE.Color(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3();
+  let n = 0, wn = 0;
+  const hsh = (x, z, k) => { const s = Math.sin(x * 127.1 + z * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
+  function box(x, y, z, w, h, d, col, jit) { if (n >= MAX) return; M.compose(V.set(x + w / 2, y + h / 2, z + d / 2), Q, SC.set(w, h, d)); stat.setMatrixAt(n, M); Cc.set(col); if (jit) Cc.offsetHSL(0, 0, (hsh(x, z, y) - 0.5) * jit); stat.setColorAt(n, Cc); n++; }
+  function win(x, y, z, w, h, d) { if (wn >= 6000) return; M.compose(V.set(x + w / 2, y + h / 2, z + d / 2), Q, SC.set(w, h, d)); wins.setMatrixAt(wn++, M); }
+  const gy = i => { const d = S.D[i]; return d === 0 ? 0.15 + S.E[i] * 0.35 : d === 1 ? 0.15 : d === 3 ? 0.1 : d === 2 ? 0 : -0.1; };
+  const WALL = ['#f4e4c1', '#e9a9a0', '#a9d1e8', '#f2d06b', '#b9dfae', '#f3f1ec'], ROOF = ['#b8432f', '#2e6db4', '#3f8f5a', '#7a4f9a', '#c46a2b'];
+  const signs = []; const signGroup = new THREE.Group(); scene.add(signGroup);
+  function signSprite(text, x, y, z) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 96; const g = c.getContext('2d');
+    g.fillStyle = '#ffcc00'; g.fillRect(0, 0, 256, 96); g.fillStyle = '#d4202a'; g.fillRect(0, 0, 256, 22);
+    g.fillStyle = '#111'; g.font = 'bold 20px Oswald, Impact, sans-serif'; g.textAlign = 'center';
+    const words = text.split(' · '); words.forEach((w, i) => g.fillText(w, 128, 48 + i * 22, 240));
+    g.fillStyle = '#fff'; g.font = 'bold 14px sans-serif'; g.fillText('MUNICIPALITY OF HEILS PIPPIN', 128, 16);
+    const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t })); sp.position.set(x, y, z); sp.scale.set(1.9, 0.72, 1); signGroup.add(sp); signs.push(sp);
+  }
+  function tree(x, z, y, palm) {
+    if (palm) { box(x + 0.45, y, z + 0.45, 0.1, 0.9, 0.1, '#8a6a3f'); box(x + 0.15, y + 0.85, z + 0.4, 0.7, 0.12, 0.2, '#3f9a3a', 0.1); box(x + 0.4, y + 0.85, z + 0.15, 0.2, 0.12, 0.7, '#4aa83f', 0.1); }
+    else { box(x + 0.42, y, z + 0.42, 0.16, 0.4, 0.16, '#7a5a35'); box(x + 0.18, y + 0.35, z + 0.18, 0.64, 0.45, 0.64, '#3f8f3a', 0.12); box(x + 0.3, y + 0.78, z + 0.3, 0.4, 0.22, 0.4, '#4ea845', 0.1); }
+  }
+  function house(b, x, z, y, i) {
+    if (b.st === 'ruin') { box(x + 0.15, y, z + 0.15, 0.7, 0.18, 0.1, '#8d8378'); box(x + 0.15, y, z + 0.15, 0.1, 0.3, 0.6, '#7e756b'); box(x + 0.4, y, z + 0.5, 0.3, 0.06, 0.3, '#6b5a45'); return; }
+    if (b.v === 0) { box(x + 0.2, y, z + 0.2, 0.06, 0.2, 0.06, '#6b4e2e'); box(x + 0.74, y, z + 0.74, 0.06, 0.2, 0.06, '#6b4e2e'); box(x + 0.18, y + 0.2, z + 0.18, 0.64, 0.38, 0.64, '#b98b55', 0.08); box(x + 0.12, y + 0.58, z + 0.12, 0.76, 0.12, 0.76, '#c9a35f', 0.1); box(x + 0.26, y + 0.7, z + 0.26, 0.48, 0.1, 0.48, '#b8924f'); win(x + 0.4, y + 0.32, z + 0.17, 0.2, 0.14, 0.02); }
+    else if (b.v === 1) { const h = 0.55 + hsh(x, z, 2) * 0.3; box(x + 0.14, y, z + 0.14, 0.72, h, 0.72, WALL[b.c % 6], 0.05); box(x + 0.1, y + h, z + 0.1, 0.8, 0.1, 0.8, ROOF[b.c % 5]); win(x + 0.25, y + h * 0.45, z + 0.13, 0.16, 0.16, 0.02); win(x + 0.58, y + h * 0.45, z + 0.13, 0.16, 0.16, 0.02); if (hsh(x, z, 4) > 0.6) box(x + 0.6, y + h + 0.1, z + 0.6, 0.2, 0.25, 0.2, '#3d6fb0'); }
+    else { box(x + 0.06, y, z + 0.06, 0.88, 0.05, 0.88, '#5fae4c'); box(x + 0.15, y + 0.05, z + 0.2, 0.7, 0.9, 0.6, '#f6f4ef'); box(x + 0.1, y + 0.95, z + 0.15, 0.8, 0.1, 0.7, '#4a4f57'); win(x + 0.25, y + 0.55, z + 0.19, 0.5, 0.2, 0.02); win(x + 0.25, y + 0.2, z + 0.19, 0.18, 0.2, 0.02); }
+  }
+  function build() {
+    n = 0; wn = 0; while (signs.length) { const s = signs.pop(); signGroup.remove(s); s.material.map.dispose(); s.material.dispose(); }
+    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+      const i = z * N + x, t = S.T[i], d = S.D[i]; let y = gy(i);
+      if (t === 2 || t === 8) { box(x, -1.2, z, 1, 0.6, 1, '#7d6b4c'); if (t === 8) { box(x - 0.02, 0.05, z + 0.15, 1.04, 0.14, 0.7, '#9a9da2'); box(x, 0.19, z + 0.12, 1, 0.08, 0.06, '#d9d4c7'); box(x, 0.19, z + 0.82, 1, 0.08, 0.06, '#d9d4c7'); } continue; }
+      const col = t === 1 ? '#8b8f94' : t === 4 ? ((x + z) % 2 ? '#e3d3b0' : '#d3c19a') : t === 3 ? '#86b84a' : t === 7 ? '#8a7b5a' : d === 0 ? '#5fae4c' : d === 4 ? '#7cae52' : '#6dbb4f';
+      box(x, -1.2, z, 1, y + 1.2, 1, col, t === 1 ? 0.02 : 0.06);
+      if (t === 1 && (x === 18 || z === 12 || z === 26) && (x + z) % 2) box(x + 0.45, y, z + 0.45, 0.1, 0.01, 0.1, '#f4f1e6');
+      if (t === 3) for (let r = 0; r < 4; r++) box(x + 0.05, y, z + 0.08 + r * 0.24, 0.9, 0.12 + hsh(x, z, r) * 0.08, 0.12, (S.day % 365) > 250 && (S.day % 365) < 300 ? '#d8c25a' : '#6fae3a', 0.08);
+      if (t === 7) {
+        const dk = S.dikes.find(k => k.tiles.includes(i));
+        if (dk && !dk.ghost) { const h = 0.25 + dk.q * 0.55; box(x + 0.15, y, z, 0.7, h, 1, dk.q > 0.55 ? '#b7b9bd' : '#9c9a94', 0.04); if (dk.q < 0.4 && (z % 3 === 0)) box(x + 0.4, y + h * 0.4, z + 0.3, 0.2, h * 0.6 + 0.01, 0.3, '#5d5a54'); }
+        if (dk && dk.sign && dk.tiles[Math.floor(dk.tiles.length / 2)] === i) { const sch = S.schemes.find(s => s.id === dk.sch); box(x + 0.48, y, z + 0.48, 0.06, 1.1, 0.06, '#555'); box(x + 0.1, y + 1, z + 0.45, 0.8, 0.45, 0.06, '#ffcc00'); signSprite(`FLOOD CONTROL · ${dk.ghost ? 'COMPLETED' : 'PROJECT'} · ${sch ? HP.peso(sch.amt) : ''}`, x + 0.5, y + 1.9, z + 0.5); }
+      }
+      const b = S.b[i];
+      if (!b) { if ((t === 5 || t === 0) && hsh(x, z, 9) > (d === 0 ? 0.55 : 0.8)) tree(x, z, y, d === 4 || hsh(x, z, 3) > 0.7); else if (t === 3 && hsh(x, z, 7) > 0.93) tree(x, z, y, true); continue; }
+      if (b.k === 'part') continue;
+      const own = b.own != null ? HP.pol(S, b.own) : null;
+      switch (b.k) {
+        case 'house': house(b, x, z, y, i); break;
+        case 'hall': box(x + 0.1, y, z + 0.1, 2.8, 0.2, 1.8, '#d9d4c7'); box(x + 0.3, y + 0.2, z + 0.3, 2.4, 1.3, 1.4, '#f4f2ec'); for (let k = 0; k < 6; k++) box(x + 0.4 + k * 0.42, y + 0.2, z + 0.15, 0.14, 1.3, 0.14, '#ffffff'); box(x + 0.2, y + 1.5, z + 0.1, 2.6, 0.16, 1.7, '#b8432f'); box(x + 0.9, y + 1.66, z + 0.4, 1.2, 0.3, 1.1, '#c4553e'); box(x + 1.46, y + 1.9, z + 0.8, 0.06, 1.3, 0.06, '#ddd'); box(x + 1.52, y + 2.85, z + 0.8, 0.5, 0.3, 0.04, '#1f9d55'); for (let k = 0; k < 5; k++) win(x + 0.45 + k * 0.45, y + 0.8, z + 0.29, 0.2, 0.3, 0.02); break;
+        case 'church': box(x + 0.15, y, z + 0.3, 1.7, 1.3, 2.5, '#d8c7a0', 0.05); box(x + 0.05, y + 1.3, z + 0.25, 1.9, 0.18, 2.6, '#8f3b2b'); box(x + 0.55, y, z + 0.05, 0.9, 2.6, 0.7, '#cdbb93', 0.04); box(x + 0.75, y + 2.6, z + 0.25, 0.5, 0.5, 0.3, '#8f3b2b'); box(x + 0.97, y + 3.1, z + 0.38, 0.06, 0.4, 0.06, '#e8d27a'); win(x + 0.85, y + 1.6, z + 0.04, 0.3, 0.4, 0.02); break;
+        case 'school': box(x + 0.1, y, z + 0.1, 1.8, 0.8, 0.7, '#f2e3a4', 0.03); box(x + 0.1, y, z + 0.8, 0.7, 0.8, 1.1, '#f2e3a4', 0.03); box(x + 0.05, y + 0.8, z + 0.05, 1.9, 0.12, 0.8, '#2f7d4a'); box(x + 0.05, y + 0.8, z + 0.8, 0.8, 0.12, 1.15, '#2f7d4a'); for (let k = 0; k < 4; k++) win(x + 0.25 + k * 0.4, y + 0.35, z + 0.09, 0.2, 0.22, 0.02); break;
+        case 'clinic': box(x + 0.2, y, z + 0.2, 1.6, 0.9, 1.6, '#f7f7f7'); box(x + 0.15, y + 0.9, z + 0.15, 1.7, 0.1, 1.7, '#b9c2c9'); box(x + 0.85, y + 1, z + 0.95, 0.3, 0.06, 0.1, '#d4202a'); box(x + 0.95, y + 1, z + 0.85, 0.1, 0.06, 0.3, '#d4202a'); for (let k = 0; k < 3; k++) win(x + 0.35 + k * 0.45, y + 0.4, z + 0.19, 0.25, 0.22, 0.02); break;
+        case 'market': for (let a = 0; a < 6; a++) for (let c = 0; c < 3; c++) { const sx = x + 0.2 + a * 0.45, sz = z + 0.2 + c * 0.55; box(sx, y, sz, 0.35, 0.3, 0.35, '#c79d62'); box(sx - 0.03, y + 0.45, sz - 0.03, 0.41, 0.06, 0.41, ['#d4202a', '#ffcc00', '#2f6fd6', '#1f9d55', '#e8772e'][(a + c) % 5]); box(sx, y + 0.3, sz, 0.04, 0.15, 0.04, '#666'); } box(x + 0.1, y + 0.75, z + 0.1, 2.8, 0.08, 1.8, '#9aa3ab'); break;
+        case 'court': box(x + 0.15, y, z + 0.15, 1.7, 0.04, 1.7, '#b7b2a6'); box(x + 0.2, y + 0.04, z + 0.98, 1.6, 0.01, 0.04, '#fff'); for (const zz of [0.2, 1.72]) { box(x + 0.97, y, z + zz, 0.06, 0.8, 0.06, '#444'); box(x + 0.85, y + 0.8, z + zz - 0.02, 0.3, 0.2, 0.06, '#fff'); } box(x + 0.15, y, z + 0.15, 1.7, 0.6, 0.02, '#9a9fa6'); break;
+        case 'port': box(x, y - 0.05, z + 0.3, 1.8, 0.08, 0.4, '#8a6a3f'); box(x + 0.1, y, z + 0.1, 0.4, 0.5, 0.4, '#e8e4da'); box(x + 0.05, y + 0.5, z + 0.05, 0.5, 0.06, 0.5, '#2e6db4'); break;
+        case 'shed': box(x + 0.2, y, z + 0.4, 0.05, 0.6, 0.05, '#666'); box(x + 0.75, y, z + 0.4, 0.05, 0.6, 0.05, '#666'); box(x + 0.15, y + 0.6, z + 0.3, 0.7, 0.06, 0.4, '#e8772e'); box(x + 0.2, y + 0.05, z + 0.45, 0.6, 0.12, 0.15, '#999'); break;
+        case 'sign': box(x + 0.2, y, z + 0.2, 0.6, 0.02, 0.6, '#9b8a63'); box(x + 0.48, y, z + 0.48, 0.06, 1.1, 0.06, '#555'); box(x + 0.1, y + 1, z + 0.45, 0.8, 0.45, 0.06, '#ffcc00'); signSprite(b.label || 'PROJECT · COMPLETED', x + 0.5, y + 1.9, z + 0.5); break;
+        case 'tower': { const h = 0.4 + 4.2 * (b.st === 'build' ? b.prog : 1); box(x + 0.1, y, z + 0.1, 0.8, h, 0.8, b.st === 'build' ? '#a5a8ad' : '#c9ccd1', 0.03); for (let k = 0; k < Math.floor(h / 0.38); k++) win(x + 0.15, y + 0.15 + k * 0.38, z + 0.09, 0.7, 0.12, 0.02); if (b.st === 'build') { box(x + 0.05, y, z + 0.05, 0.06, h + 0.4, 0.06, '#f39c12'); box(x - 0.6, y + h + 0.4, z + 0.05, 1.8, 0.06, 0.06, '#f39c12'); } break; }
+        case 'mansion': { const L = b.lvl || 1, pc = own ? partyColor(own) : '#e8772e', dead = b.st !== 'ok';
+          box(x + 0.02, y, z + 0.02, 0.96, 0.16, 0.04, '#f3f1ec'); box(x + 0.02, y, z + 0.94, 0.96, 0.16, 0.04, '#f3f1ec'); box(x + 0.02, y, z + 0.02, 0.04, 0.16, 0.96, '#f3f1ec'); box(x + 0.94, y, z + 0.02, 0.04, 0.16, 0.96, '#f3f1ec');
+          const fh = 0.42 + L * 0.28; box(x + 0.2, y, z + 0.25, 0.6, fh, 0.55, dead ? '#a9a59c' : '#fbfaf6'); box(x + 0.16, y + fh, z + 0.21, 0.68, 0.08, 0.63, dead ? '#6d6a64' : pc);
+          if (L >= 4) box(x + 0.32, y + fh + 0.08, z + 0.34, 0.36, 0.2, 0.36, '#e3b53c');
+          for (let k = 0; k < L; k++) win(x + 0.28, y + 0.15 + k * 0.28, z + 0.24, 0.44, 0.12, 0.02);
+          if (L >= 2) box(x + 0.62, y, z + 0.07, 0.3, 0.03, 0.16, '#3fb5e5');
+          if (L >= 3 && !dead) for (let k = 0; k < Math.min(3, L - 1); k++) box(x + 0.08 + k * 0.17, y, z + 0.82, 0.13, 0.08, 0.08, ['#111', '#c0392b', '#ecf0f1'][k]);
+          if (b.st === 'seized') box(x + 0.02, y + 0.17, z + 0.0, 0.96, 0.04, 0.02, '#ffcc00'); break; }
+        case 'inv': { const cl2 = b.st === 'closed', bd = b.st === 'build';
+          if (b.s === 'dc') { box(x + 0.05, y, z + 0.1, 0.9, bd ? 0.3 : 0.7, 0.8, cl2 ? '#8d9196' : '#dfe6ee'); if (!bd) { for (let k = 0; k < 3; k++) box(x + 0.15 + k * 0.27, y + 0.7, z + 0.25, 0.18, 0.12, 0.5, '#9aa4ae'); box(x + 0.04, y + 0.25, z + 0.09, 0.92, 0.05, 0.02, cl2 ? '#555' : '#2ce6ff'); } }
+          else if (b.s === 'bpo') { const h = bd ? 0.6 : 2.2; box(x + 0.12, y, z + 0.12, 0.76, h, 0.76, cl2 ? '#7d8288' : '#6fa8d6'); for (let k = 0; k < Math.floor(h / 0.3); k++) win(x + 0.14, y + 0.12 + k * 0.3, z + 0.11, 0.72, 0.1, 0.02); }
+          else { box(x + 0.05, y, z + 0.15, 0.9, bd ? 0.3 : 0.6, 0.7, cl2 ? '#8a857c' : '#c9c2b0'); if (!bd) { box(x + 0.05, y + 0.6, z + 0.15, 0.9, 0.12, 0.35, '#9a948a'); box(x + 0.72, y, z + 0.72, 0.14, 1.3, 0.14, '#8a8a8a'); } }
+          if (bd) { box(x + 0.02, y, z + 0.02, 0.06, 1.2, 0.06, '#f39c12'); box(x - 0.4, y + 1.2, z + 0.02, 1.4, 0.05, 0.05, '#f39c12'); }
+          if (cl2) box(x - 0.02, y + 0.05, z - 0.02, 1.04, 0.3, 0.02, '#4b4b4b'); break; }
+        case 'hub': box(x + 0.05, y, z + 0.05, 0.9, 1.2, 0.9, b.st === 'raided' ? '#3b3d45' : '#24262f'); for (let k = 0; k < 4; k++) box(x + 0.04, y + 0.2 + k * 0.26, z + 0.04, 0.92, 0.04, 0.92, b.st === 'raided' ? '#555' : '#ff3ea5'); if (b.st === 'raided') { box(x - 0.05, y + 0.3, z - 0.05, 1.1, 0.03, 0.02, '#ffcc00'); box(x + 0.2, y, z - 0.3, 0.25, 0.18, 0.12, '#1d3f8f'); box(x + 0.27, y + 0.18, z - 0.27, 0.1, 0.04, 0.06, '#d4202a'); } break;
+      }
+    }
+    // plaza acacia and flagpole
+    const py = 0.15; box(18.4, py, 18.4, 0.3, 0.9, 0.3, '#6b4e2e'); box(17.2, py + 0.8, 17.2, 2.6, 0.5, 2.6, '#3f8f3a', 0.1); box(17.6, py + 1.25, 17.6, 1.8, 0.3, 1.8, '#4ea845', 0.1);
+    // campaign tarpaulins
+    if (S.campaign && S.cands) { const cs = S.cands.mayor.map(id => HP.pol(S, id)).filter(Boolean); let k = 0; for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { const i = z * N + x; if (S.T[i] === 1 && (x + z * 3) % 5 === 0 && cs.length) { box(x + 0.1, gy(i) + 0.9, z + 0.45, 0.8, 0.35, 0.04, partyColor(cs[k++ % cs.length])); } } }
+    stat.count = n; stat.instanceMatrix.needsUpdate = true; if (stat.instanceColor) stat.instanceColor.needsUpdate = true;
+    wins.count = wn; wins.instanceMatrix.needsUpdate = true;
+  }
+  // water, rain, people, clouds
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(N + 20, N + 20), new THREE.MeshLambertMaterial({ color: 0x3a8fd6, transparent: true, opacity: 0.82 }));
+  water.rotation.x = -Math.PI / 2; water.position.set(N / 2, -0.35, N / 2); scene.add(water);
+  const sea = new THREE.Mesh(new THREE.BoxGeometry(N + 40, 1, N + 40), new THREE.MeshLambertMaterial({ color: 0x2f6f3a })); sea.position.set(N / 2, -1.8, N / 2); scene.add(sea);
+  const RAIN = 1400, rg = new THREE.BufferGeometry(), rp = new Float32Array(RAIN * 3);
+  for (let k = 0; k < RAIN; k++) { rp[k * 3] = Math.random() * N; rp[k * 3 + 1] = Math.random() * 14; rp[k * 3 + 2] = Math.random() * N; }
+  rg.setAttribute('position', new THREE.BufferAttribute(rp, 3));
+  const rain = new THREE.Points(rg, new THREE.PointsMaterial({ color: 0xcfe3ff, size: 2, sizeAttenuation: false, transparent: true, opacity: 0.7 })); scene.add(rain);
+  const PMAX = 520, bodies = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial(), PMAX), heads = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0x8a5a3c }), PMAX), signs2 = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial(), PMAX);
+  scene.add(bodies, heads, signs2);
+  const roads = []; for (let i = 0; i < N * N; i++) if (S.T[i] === 1 || S.T[i] === 8 || S.T[i] === 4) roads.push(i);
+  const isRoad = new Set(roads);
+  const SHIRT = ['#d4202a', '#2f6fd6', '#f2d06b', '#1f9d55', '#ffffff', '#e8772e', '#7a4f9a', '#333'];
+  const walkers = []; for (let k = 0; k < PMAX; k++) { const i = roads[Math.floor(Math.random() * roads.length)]; walkers.push({ x: i % N + 0.5, z: Math.floor(i / N) + 0.5, tx: 0, tz: 0, sp: 0.5 + Math.random() * 0.5, c: SHIRT[k % 8], pz: { x: 16 + Math.random() * 5, z: 16 + Math.random() * 5 } }); bodies.setColorAt(k, Cc.set(SHIRT[k % 8])); signs2.setColorAt(k, Cc.set(Math.random() < 0.5 ? '#ffffff' : '#d4202a')); }
+  walkers.forEach(w => { w.tx = w.x; w.tz = w.z; });
+  const clouds = new THREE.Group(); scene.add(clouds);
+  for (let k = 0; k < 7; k++) { const c = new THREE.Group(); for (let j = 0; j < 4; j++) { const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 })); m.scale.set(2 + Math.random() * 2, 0.6, 1.5 + Math.random()); m.position.set(j * 1.3, Math.random() * 0.4, Math.random()); c.add(m); } c.position.set(Math.random() * N, 9 + Math.random() * 3, Math.random() * N); clouds.add(c); }
+  // labels
+  $('labels').innerHTML = HP.DISTRICTS.map((d, i) => `<div class="lbl" data-i="${i}">${d}</div>`).join('');
+  const lbls = [...$('labels').children];
+  let ver = -1, season = null, last = performance.now(), ang = 0.7, cx = N / 2, cz = N / 2, zoom = 1;
+  const SKY = [[0, '#0b1530'], [5, '#1b2a55'], [6, '#f2a56b'], [8, '#87c3e8'], [16, '#87c3e8'], [18, '#f08a5d'], [19.5, '#2a2f5e'], [24, '#0b1530']];
+  function sky(h) { for (let k = 0; k < SKY.length - 1; k++) if (h >= SKY[k][0] && h <= SKY[k + 1][0]) { const t = (h - SKY[k][0]) / (SKY[k + 1][0] - SKY[k][0]); return new THREE.Color(SKY[k][1]).lerp(new THREE.Color(SKY[k + 1][1]), t); } return new THREE.Color('#87c3e8'); }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function resize() { const w = cv.clientWidth, h = cv.clientHeight; renderer.setSize(w, h, false); const a = w / h, f = (w < 600 ? 25 : 19) / zoom; cam.left = -f * a; cam.right = f * a; cam.top = f; cam.bottom = -f; cam.updateProjectionMatrix(); }
+  const ro = new ResizeObserver(resize); ro.observe(cv);
+  const P = new THREE.Vector3();
+  function frame(t) {
+    const dt = Math.min(0.1, (t - last) / 1000); last = t;
+    const sea2 = (S.day % 365) > 250 && (S.day % 365) < 300; if (S.mapVer !== ver || sea2 !== season) { ver = S.mapVer; season = sea2; build(); }
+    const hr = now.frac, day = hr > 6 && hr < 18.5;
+    const sk = S.storm ? sky(hr).lerp(new THREE.Color('#5d6670'), 0.6) : sky(hr); scene.background = sk; $('world').style.background = '#' + sk.getHexString();
+    const el = Math.max(0.05, Math.sin((hr - 6) / 12 * Math.PI));
+    sun.position.set(N / 2 + Math.cos((hr - 6) / 12 * Math.PI) * 40, 10 + el * 40, N / 2 + 18);
+    sun.intensity = day ? 0.35 + el * 0.6 * (S.storm ? 0.4 : 1) : 0.16; hemi.intensity = day ? 0.55 : 0.45;
+    hemi.color.set(day ? 0xdfefff : 0x6a7ab9);
+    winMat.color.set(day ? 0x3a4a5a : (S.ec.outDays ? 0x1a1f26 : 0xffd56b));
+    water.material.color.set(day ? (S.storm || S.flood > 0.1 ? 0x7a6a4a : 0x3a8fd6) : 0x1d3a66);
+    water.position.y += ((-0.35 + S.flood * 0.95 + (S.storm ? 0.08 : 0)) - water.position.y) * Math.min(1, dt * 0.6);
+    rain.visible = !!S.storm; if (S.storm) { for (let k = 0; k < RAIN; k++) { rp[k * 3 + 1] -= dt * 18; if (rp[k * 3 + 1] < -0.3) rp[k * 3 + 1] = 14; } rg.attributes.position.needsUpdate = true; }
+    clouds.children.forEach((c, k) => { c.position.x += dt * (0.3 + k * 0.05); if (c.position.x > N + 8) c.position.x = -8; c.visible = !!S.storm || k < 4; });
+    // camera: slow orbit; breaking stories pull focus
+    if (!reduce) ang += dt * 0.035;
+    let tx = N / 2, tz = N / 2, tzm = 1; if (focus && t < focus.until) { tx = focus.x; tz = focus.z; tzm = 2.1; } else focus = null;
+    cx += (tx - cx) * Math.min(1, dt * 1.5); cz += (tz - cz) * Math.min(1, dt * 1.5);
+    if (Math.abs(zoom - tzm) > 0.002) { zoom += (tzm - zoom) * Math.min(1, dt * 1.5); resize(); }
+    cam.position.set(cx + Math.cos(ang) * 60, 52, cz + Math.sin(ang) * 60); cam.lookAt(cx, 0, cz);
+    // people
+    const share = S.protest.share, prot = S.protest.lvl ? Math.min(PMAX - 40, Math.round(share * 900) + 30) : 0;
+    const walk = Math.round(Math.min(220, S.cit.length * 0.45) * (day ? 1 : hr > 19 && hr < 22 ? 0.4 : 0.1));
+    const total = Math.min(PMAX, prot + walk);
+    for (let k = 0; k < total; k++) {
+      const w = walkers[k]; let x, z, bob = 0;
+      if (k < prot) { w.x += (w.pz.x - w.x) * dt * 0.8; w.z += (w.pz.z - w.z) * dt * 0.8; x = w.x; z = w.z; bob = Math.abs(Math.sin(t / 300 + k)) * 0.06; }
+      else { const dx = w.tx - w.x, dz = w.tz - w.z, dd = Math.hypot(dx, dz); if (dd < 0.05) { const ix = Math.floor(w.x), iz = Math.floor(w.z); const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(o => [ix + o[0], iz + o[1]]).filter(o => o[0] >= 0 && o[1] >= 0 && o[0] < N && o[1] < N && isRoad.has(o[1] * N + o[0])); const o = nb.length ? nb[Math.floor(Math.random() * nb.length)] : [ix, iz]; w.tx = o[0] + 0.3 + Math.random() * 0.4; w.tz = o[1] + 0.3 + Math.random() * 0.4; } else { w.x += dx / dd * w.sp * dt; w.z += dz / dd * w.sp * dt; } x = w.x; z = w.z; }
+      const i = Math.floor(z) * N + Math.floor(x), y = (S.T[i] === 8 ? 0.27 : S.T[i] === 2 ? 0 : (i >= 0 && i < N * N ? (S.D[i] === 0 ? 0.15 + S.E[i] * 0.35 : S.D[i] === 1 ? 0.15 : S.D[i] === 3 ? 0.1 : S.D[i] === 2 ? 0 : -0.1) : 0)) + bob;
+      M.compose(V.set(x, y + 0.13, z), Q, SC.set(0.14, 0.26, 0.12)); bodies.setMatrixAt(k, M);
+      M.compose(V.set(x, y + 0.32, z), Q, SC.set(0.12, 0.12, 0.12)); heads.setMatrixAt(k, M);
+      M.compose(V.set(x, y + 0.52, z), Q, SC.set(k < prot && k % 3 === 0 ? 0.3 : 0.0001, 0.18, 0.03)); signs2.setMatrixAt(k, M);
+    }
+    bodies.count = heads.count = signs2.count = total;
+    bodies.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = signs2.instanceMatrix.needsUpdate = true;
+    if (bodies.instanceColor) bodies.instanceColor.needsUpdate = true; if (signs2.instanceColor) signs2.instanceColor.needsUpdate = true;
+    renderer.render(scene, cam);
+    // overlays
+    const W = cv.clientWidth, H = cv.clientHeight;
+    lbls.forEach((l, k) => { const c = HP.DCENTER[k]; P.set(c[0] + 0.5, 2.5, c[1] + 0.5).project(cam); l.style.left = (P.x * 0.5 + 0.5) * W + 'px'; l.style.top = (-P.y * 0.5 + 0.5) * H + 'px'; l.style.opacity = focus ? 0.35 : 1; });
+    const pin = $('pin'); if (focus) { P.set(focus.x, 1.2, focus.z).project(cam); pin.style.display = 'block'; pin.style.left = (P.x * 0.5 + 0.5) * W + 'px'; pin.style.top = (-P.y * 0.5 + 0.5) * H + 'px'; } else pin.style.display = 'none';
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  return { build };
+}
+
+/* ---------------- Clock loop ---------------- */
+function hud() {
+  const chips = [`<span class="chip">${HP.fmt(now.day)}</span>`];
+  if (S.storm) chips.push(`<span class="chip r">Typhoon ${esc(S.storm.name)}</span>`);
+  else if (S.flood > 0.1) chips.push(`<span class="chip r">Flooding in Ilog</span>`);
+  if (S.campaign) chips.push(`<span class="chip y">Campaign season</span>`);
+  if (S.protest.lvl) chips.push(`<span class="chip r">${['', 'Rally at the plaza', 'Mass march', 'People Power'][S.protest.lvl]}</span>`);
+  if (S.outbreak > 0) chips.push(`<span class="chip">Health emergency</span>`);
+  if (S.ec.outDays) chips.push(`<span class="chip">Brownout</span>`);
+  if (S.ec.unemp > 0.15) chips.push(`<span class="chip">Jobs crisis</span>`);
+  $('hud').innerHTML = chips.join('');
+}
+function tick() {
+  now = HP.gameNow(Date.now());
+  const mm = String(Math.floor((now.frac % 1) * 60)).padStart(2, '0');
+  $('ck').textContent = String(now.hr).padStart(2, '0') + ':' + mm;
+  $('cd').textContent = HP.fmt(now.day);
+  let changed = false; while (S.day < now.day) { HP.step(S); changed = true; }
+  const vis = S.news.reduce((a, n) => a + (visible(n) ? 1 : 0), 0);
+  if (vis !== lastVisCount || changed) {
+    const fresh = S.news.filter(n => visible(n) && n.imp >= 4 && !seenIds.has(n.id) && now.day - n.day < 2);
+    if (lastVisCount && fresh.length && fresh[fresh.length - 1].loc) focusOn(fresh[fresh.length - 1].loc, 16);
+    lastVisCount = vis; renderFeed(); renderPanels(); hud(); saveSeen();
+  }
+}
+tick(); renderPanels(); hud(); renderFeed();
+setInterval(tick, 1000);
+addEventListener('pagehide', saveSeen);
+}
+</script>
+</body>
+</html>
