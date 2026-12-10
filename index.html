@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Heils Pippin</title>
-<meta name="claude:search" content="An autonomous, observer-only simulation of a fictional river town where rule-based politicians run kickback schemes, AI investors come and go with the economy, and citizens are born, age, remember, protest, vote every six game years and sometimes rise up. A 3D voxel town in an orbiting overworld view sits beside a tabloid-style newspaper feed, the only thing the viewer can interact with. One real minute is one game hour, and the world keeps living while the page is closed. A political sim, god-game without the god, living diorama.">
+<title>The Kapuluan Herald</title>
+<meta name="claude:search" content="An autonomous, observer-only simulation of the Philippines at national scale, with fictional officials, where rule-based politicians run kickback schemes, AI investors come and go with the economy, and citizens are born, age, remember, protest, vote every six game years and sometimes rise up. A 3D voxel archipelago in an orbiting overworld view sits beside a tabloid-style newspaper feed, the only thing the viewer can interact with. One real minute is one game hour, and the world keeps living while the page is closed. A political sim, god-game without the god, living diorama.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE: a provincial tabloid covering a town that runs itself — urgent, wry, never cartoonish about the harm.
+/* VOICE: a provincial tabloid covering a republic that runs itself — urgent, wry, never cartoonish about the harm.
    IDEA: the morning paper laid beside a living tabletop diorama; you can read, you cannot touch.
-   PICTURE: an orbiting voxel river town — dikes, ghost-project signboards, mansions, crowds, typhoons, day and night.
+   PICTURE: an orbiting voxel Philippines — Metro Manila, Luzon, the Visayas, Mindanao, Bicol and Taal — dikes, ghost-project signboards, mansions, crowds, typhoons, day and night.
    COLOUR and TYPE: newsprint white and ink black, masthead red, signboard yellow; Oswald headlines, Libre Franklin text.
-   LAYOUT: masthead and vital-signs strip; diorama left, paper right; below, the town hall, the gauges, the chronicle, the sources. */
+   LAYOUT: masthead and vital-signs strip; diorama left, paper right; below, the government, the gauges, the chronicle, the sources. */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#121314);--ink:light-dark(#151515,#ecebe7);--mute:light-dark(#5d5f63,#a3a5a9);--rule:light-dark(#e3e1dc,#2a2c2f);--card:light-dark(#f6f5f2,#1b1d1f);--red:#d4202a;--yel:#ffcc00;--grn:#1f9d55;--blu:#2f6fd6;--org:#e8772e}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -95,12 +95,12 @@ footer{padding:16px max(3vw,16px) 28px;color:var(--mute);font-size:13px}
 </head>
 <body>
 <header class="mast">
-  <div><h1>The Pippin Herald</h1><p>Heils Pippin's only newspaper. The town governs, schemes, floods, mourns and votes on its own. You may read. You may not intervene.</p></div>
-  <div class="clock"><b id="ck">--:--</b><span id="cd">Loading the town…</span><br><span>1 real minute = 1 hour in Heils Pippin</span></div>
+  <div><h1>The Kapuluan Herald</h1><p>The Philippines, simulated. The republic governs, schemes, floods, mourns and votes on its own, with fictional officials in real offices. You may read. You may not intervene.</p></div>
+  <div class="clock"><b id="ck">--:--</b><span id="cd">Loading the republic…</span><br><span>1 real minute = 1 hour in the simulated Philippines</span></div>
 </header>
 <div class="vitals" id="vitals"></div>
 <div class="grid">
-  <section class="world" id="world" aria-label="Overworld view of Heils Pippin">
+  <section class="world" id="world" aria-label="Overworld view of the simulated Philippines">
     <canvas id="cv"></canvas>
     <div class="hud" id="hud"></div>
     <div id="labels"></div>
@@ -108,47 +108,47 @@ footer{padding:16px max(3vw,16px) 28px;color:var(--mute);font-size:13px}
     <div class="meter"><p><span>Will the politicians corrupt themselves, or will the people rise?</span></p>
       <div class="bar2"><i id="mc"></i><u id="mp"></u></div>
       <p style="margin:5px 0 0"><span id="mcl">Corruption</span><span id="mpl">People</span></p></div>
-    <div class="err" id="err">The 3D view could not start in this browser. The town still runs, and the paper reports it.</div>
+    <div class="err" id="err">The 3D view could not start in this browser. The republic still runs, and the paper reports it.</div>
   </section>
   <aside class="paper">
-    <header><h2>Latest from Heils Pippin</h2><div class="k" id="era"></div></header>
+    <header><h2>Latest from the Philippines</h2><div class="k" id="era"></div></header>
     <div class="filters" id="filters" role="toolbar" aria-label="Filter stories"></div>
     <div class="feed" id="feed" aria-live="polite"></div>
   </aside>
 </div>
 <section class="band">
-  <div><h2>Town hall</h2><p class="d">Declared wealth is what officials file. Lifestyle is what the Herald's reporters see.</p><div id="roster"></div></div>
-  <div><h2>Vital signs</h2><p class="d">How the town feels and how its watchdogs hold up, measured at the latest day.</p><div id="gauges"></div>
+  <div><h2>The government</h2><p class="d">Declared wealth is what officials file. Lifestyle is what the Herald's reporters see.</p><div id="roster"></div></div>
+  <div><h2>Vital signs</h2><p class="d">How the country feels and how its watchdogs hold up, measured at the latest day.</p><div id="gauges"></div>
     <svg class="spark" id="spark" role="img" aria-label="Money stolen per year"></svg><p class="d" id="sparkcap" style="margin-top:4px"></p></div>
-  <div><h2>Chronicle</h2><p class="d">Elections every six years, and the days the town will remember.</p><ul class="chron" id="chron"></ul></div>
+  <div><h2>Chronicle</h2><p class="d">Elections every six years, and the days the country will remember.</p><ul class="chron" id="chron"></ul></div>
 </section>
 <section class="band econ">
-  <div><h2>The economy</h2><p class="d">Heils Pippin runs its own economy: taxes, prices, wages, jobs, debt and money sent home from abroad.</p><div id="econ"></div></div>
-  <div><h2>Who gets care</h2><p class="d">Chance of reaching a doctor in time, by district. Burol has a private hospital; Ilog and Bukid have a clinic with no night shift.</p><div id="care"></div></div>
-  <div><h2>AI investors</h2><p class="d">Foreign AI-run firms arrive when the town looks stable and leave when it doesn't.</p><div id="inv"></div></div>
+  <div><h2>The economy</h2><p class="d">The Philippines runs its own economy: taxes, prices, wages, jobs, debt and remittances from overseas Filipino workers.</p><div id="econ"></div></div>
+  <div><h2>Who gets care</h2><p class="d">Chance of reaching a doctor in time, by region. Metro Manila has private hospitals; Bicol and Mindanao rely on understaffed provincial hospitals.</p><div id="care"></div></div>
+  <div><h2>AI investors</h2><p class="d">Foreign AI-run firms arrive when the country looks stable and leave when it doesn't.</p><div id="inv"></div></div>
 </section>
 <section class="band econ">
-  <div><h2>Faiths of Heils Pippin</h2><p class="d">Residents found churches, breakaway congregations and cults. Bigger groups can turn on smaller ones in hiring, renting, schools and the street. Disciplined churches deliver votes as a bloc. All faiths are fictional.</p><div id="faiths"></div></div>
+  <div><h2>Faiths of the republic</h2><p class="d">Residents found churches, breakaway congregations and cults. Bigger groups can turn on smaller ones in hiring, renting, schools and the street. Disciplined churches deliver votes as a bloc. All faiths are fictional.</p><div id="faiths"></div></div>
   <div><h2>Between the faiths</h2><p class="d">Tension rises with every act of discrimination and cools with interfaith dialogue or an anti-discrimination law. Members of targeted faiths find jobs harder to get and grow angrier.</p><div id="fheat"></div></div>
   <div><h2>Faith in the news</h2><p class="d">Patterns drawn from public reporting: bloc voting, a doomsday cult accused of abusing children, a police siege of a church compound, and bias against a religious minority.</p><ul class="chron" id="fchron"></ul></div>
 </section>
 <section class="band econ">
-  <div><h2>Who pays the taxes</h2><p class="d">Share of income each class pays in town taxes and fees. Sales levies and daily fees fall hardest on the poor; exemptions and evasion protect the rich.</p><div id="taxes"></div></div>
-  <div><h2>What the town owes</h2><p class="d">Infrastructure loans must be repaid with interest. When payments crowd out the budget, the council raises taxes, often on those least able to pay. Nobody bails the town out: missed payments compound, lenders seize collateral, and defaults can last for decades.</p><div id="debt"></div></div>
+  <div><h2>Who pays the taxes</h2><p class="d">Share of income each class pays in taxes and fees. VAT, excise and daily fees fall hardest on the poor; exemptions and evasion protect the rich.</p><div id="taxes"></div></div>
+  <div><h2>What the republic owes</h2><p class="d">Infrastructure loans must be repaid with interest. When payments crowd out the budget, Congress raises taxes, often on those least able to pay. Nobody bails the republic out: missed payments compound, lenders seize collateral, and defaults can last for decades.</p><div id="debt"></div></div>
   <div><h2>Loans and what they built</h2><p class="d">Each loan, its lender, and whether the project works. Padded projects cost more and often fail, but are still paid for.</p><ul class="chron" id="loans"></ul></div>
 </section>
 <section class="band econ">
-  <div><h2>Disasters and aid</h2><p class="d">Typhoons, floods, outbreaks, a pandemic, drought, earthquakes, fire and Mount Pippin. Citizens ask for aid; each official decides to help, to campaign with it, or to turn the emergency fund into a scandal.</p><div id="dis"></div></div>
+  <div><h2>Disasters and aid</h2><p class="d">Typhoons, floods, outbreaks, a pandemic, drought, earthquakes, fire and Taal Volcano. Citizens ask for aid; each official decides to help, to campaign with it, or to turn the emergency fund into a scandal.</p><div id="dis"></div></div>
   <div><h2>Neighbors helping neighbors</h2><p class="d">When relief is late or stolen, residents learn to help each other. The habit is passed to children and grows after every disaster in which the state failed.</p><div id="mutual"></div></div>
   <div><h2>Where the relief went</h2><p class="d">Every crisis so far: what officials delivered, what went missing, and what residents gave on their own.</p><ul class="chron" id="dchron"></ul></div>
 </section>
 <section class="band econ">
-  <div><h2>The people</h2><p class="d">Citizens are born, grow up, move in for work and leave when jobs dry up. New homes follow; when lots run out, the town spreads onto rice land.</p><div id="people"></div></div>
+  <div><h2>The people</h2><p class="d">Citizens are born, grow up, come home for work and leave for jobs abroad when work dries up. Each simulated citizen stands for 300,000 Filipinos; when lots run out, cities spread onto rice land.</p><div id="people"></div></div>
   <div><h2>What the AIs have learned</h2><p class="d">Each political family has its own small neural network. Schemes that stay hidden are rewarded, exposure and jail are punished, and heirs inherit the trained network.</p><div id="minds"></div></div>
   <div><h2>How they learn</h2><p class="d">Each family's network reads the situation (impunity, audits, press, the Ombudsman, police, protests, how close the election is, its own scandals) and estimates how well each of the 14 schemes would pay off right now. When the result comes in (two quiet years, an exposé, a jail term), the network corrects itself by gradient descent. A shared street network does the same for citizens, predicting whether a march would win anything. The networks are written from scratch in plain JavaScript, with no library and no server, so every visitor's browser computes the same numbers.</p><div id="nn"></div></div>
 </section>
 <details class="src"><summary>Sources and method</summary>
-  <p>Heils Pippin and everyone in it are fictional. Each scheme follows a pattern from publicly reported Philippine cases, scaled down to a town. Many of those reports are allegations, not convictions; no real person is depicted. Politicians and citizens are rule-based agents with greed, fear, honesty, charisma, anger, trust, awareness and memory. They are born, inherit their parents' memories and grudges, age and die. The world is replayed from a fixed seed and the real clock, so every reader sees the same Heils Pippin, and it keeps going while this page is closed.</p>
+  <p>The offices, regions and agencies are real; every official, family, firm and faith is fictional. Each scheme follows a pattern from publicly reported Philippine cases and stands for a program of many contracts. Many of those reports are allegations, not convictions; no real person is depicted. Politicians and citizens are rule-based agents with greed, fear, honesty, charisma, anger, trust, awareness and memory. They are born, inherit their parents' memories and grudges, age and die. The world is replayed from a fixed seed and the real clock, so every reader sees the same Philippines, and it keeps going while this page is closed.</p>
   <ul id="srcs"></ul></details>
 <footer>A fiction about patterns, not people. Made as a living study of how institutions decay, how impunity compounds, and what it takes for citizens to push back.</footer>
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mh"><div><h2 id="mh"></h2><div id="mb"></div><button id="mx">Read the paper</button></div></div>
@@ -169,6 +169,7 @@ HP.advance(S, Math.max(now.day, S.day));
 const visible = n => n.day < now.day || (n.day === now.day && n.hr <= now.hr);
 
 /* ---------------- Paper ---------------- */
+const CATL = { TOWN: 'NATION', COUNCIL: 'CONGRESS' };
 const FILTERS = [['All', null], ['Scandals', ['EXPOSÉ', 'BUDGET', 'TECH', 'FARMS']], ['Courts', ['COURT', 'INQUIRY']], ['Streets', ['PROTEST']], ['Elections', ['ELECTION', 'POLITICS', 'COUNCIL']], ['Economy', ['ECONOMY', 'MARKET', 'HEALTH', 'SCHOOLS', 'ENVIRONMENT']], ['Faith', ['FAITH']], ['Taxes and debt', n => /loan|Loan|fee|levy|tax|Tax|amnesty|auction|debt|bonds|Exim|reassess|assessor|Idle-land|delinquent|does not work|opens$/.test(n.h)], ['Disasters', n => /TYPHOON|Typhoon|typhoon|flood|Flood|PANDEMIC|pandemic|Lockdown|lockdown|earthquake|ERUPTS|El Niño|Fire guts|Leptospirosis|Outbreak|relief|Relief|pantry|Nasaan|emergency fund|After the/.test(n.h) || ['typhoon', 'taal', 'yolanda', 'epal', 'pantry'].includes(n.src)], ['Life and death', ['OBITUARY', 'CRIME']], ['Weather', ['WEATHER']]];
 let filt = 0, shown = 40, openId = null, seenIds = new Set(), lastVisCount = 0;
 $('filters').innerHTML = FILTERS.map((f, i) => `<button aria-pressed="${i === 0}" data-i="${i}">${f[0]}</button>`).join('');
@@ -176,7 +177,7 @@ $('filters').addEventListener('click', e => { const b = e.target.closest('button
 function storyHTML(n, lead) {
   const src = n.src && HP.SOURCES[n.src];
   return `<article class="n${lead ? ' lead' : ''}${openId === n.id ? ' open' : ''}${seenIds.has(n.id) ? '' : ' new'}" tabindex="0" data-id="${n.id}">
-    <div class="k"><span class="tag t-${esc(n.cat)}">${esc(n.cat)}</span><span>${esc(HP.fmt(n.day, n.hr))}</span></div>
+    <div class="k"><span class="tag t-${esc(n.cat)}">${esc(CATL[n.cat] || n.cat)}</span><span>${esc(HP.fmt(n.day, n.hr))}</span></div>
     <h3>${esc(n.h)}</h3><div class="body"><p style="margin:0">${esc(n.b)}</p>
     ${src ? `<p class="src">Pattern drawn from: <a href="${esc(src.u)}" target="_blank" rel="noopener">${esc(src.t)}</a></p>` : ''}</div></article>`;
 }
@@ -207,10 +208,10 @@ function renderPanels() {
   const nextE = HP.nextElectionDay(S.day), msLeft = HP.EPOCH + nextE * HP.DAY_MIN * 60000 - Date.now();
   const dd = Math.floor(msLeft / 864e5), hh = Math.floor(msLeft % 864e5 / 36e5);
   const off = HP.inOffice(S);
-  const V = [['Era', I.era], ['Next election', S.campaign ? `Campaign · ${dd}d ${hh}h` : `${dd}d ${hh}h real time`], ['Stolen this term', HP.peso(S.stolenTerm)], ['Stolen since founding', HP.peso(S.stolen)], ['Recovered by courts', HP.peso(S.recovered)], ['Residents', (S.cit.length * 100).toLocaleString('en-US')], ['Jobless', Math.round(S.ec.unemp * 100) + '%'], ['Families hungry', Math.round(S.ec.hunger * 100) + '%'], ['Term', `${S.term} · ${S.uprisings} uprising${S.uprisings === 1 ? '' : 's'}`]];
+  const V = [['Era', I.era], ['Next election', S.campaign ? `Campaign · ${dd}d ${hh}h` : `${dd}d ${hh}h real time`], ['Stolen this term', HP.peso(S.stolenTerm)], ['Stolen since founding', HP.peso(S.stolen)], ['Recovered by courts', HP.peso(S.recovered)], ['Filipinos', (S.cit.length * HP.PPL / 1e6).toFixed(1) + 'M'], ['Jobless', Math.round(S.ec.unemp * 100) + '%'], ['Families hungry', Math.round(S.ec.hunger * 100) + '%'], ['Term', `${S.term} · ${S.uprisings} uprising${S.uprisings === 1 ? '' : 's'}`]];
   $('vitals').innerHTML = V.map(v => `<div class="vital"><small>${v[0]}</small><b>${esc(v[1])}</b></div>`).join('');
   $('era').innerHTML = `<span class="tag" style="background:#111">${esc(I.era)}</span><span>Next vote: ${esc(HP.fmt(nextE))}</span>`;
-  const RO = { mayor: 'Mayor', vm: 'Vice Mayor', coun: 'Councilor', eng: 'Town Engineer', treas: 'Treasurer' }, ORD = ['mayor', 'vm', 'coun', 'eng', 'treas'];
+  const RO = { mayor: 'President', vm: 'Vice President', coun: 'Senator', eng: 'Public Works Secretary', treas: 'Budget Secretary' }, ORD = ['mayor', 'vm', 'coun', 'eng', 'treas'];
   const susp = S.pols.filter(p => p.status === 'susp' && p.role);
   $('roster').innerHTML = off.concat(susp).sort((a, b) => ORD.indexOf(a.role) - ORD.indexOf(b.role)).map(p => `<div class="off"><span class="dot" style="background:${partyColor(p)}"></span><b>${esc(HP.pname(p))}</b><span class="w">${HP.peso(p.wealth)}</span>
     <span class="r">${RO[p.role]} · ${esc(HP.PARTIES[p.party].name)} · age ${p.age}${p.clan ? ' · ' + esc(p.clan) + ' clan' : ''}${p.status === 'susp' ? ' · suspended' : ''} · declared ${HP.peso(p.declared)}${p.known ? ' · ' + p.known + ' scandal' + (p.known > 1 ? 's' : '') : ''}${p.legacy === 'end' ? ' · broke with family' : ''}</span></div>`).join('') +
@@ -225,14 +226,14 @@ function renderPanels() {
   $('care').innerHTML = HP.DISTRICTS.map((d, i) => gbar(d, E.health[i], E.health[i] > 0.6 ? '#1f9d55' : E.health[i] > 0.4 ? '#e8772e' : '#c0392b')).join('') + `<p class="d" style="margin-top:10px">Families pay ${Math.round(E.oop * 100)}% of health costs out of pocket. Poor residents far from care die younger in the simulation.</p>`;
   const invs = S.inv.slice().reverse().slice(0, 8);
   const pops = S.hist.filter(h => h.pop), pmx = Math.max(1, ...pops.map(h => h.pop)), M = HP.minds(S);
-  $('people').innerHTML = gbar('Residents', S.cit.length / 1500, '#2f6fd6', (S.cit.length * 100).toLocaleString('en-US')) + gbar('Children per family', E.tfr / 3.5, '#8e44ad', E.tfr.toFixed(1)) + gbar('Homes', HP.houseCount(S) / 1000, '#7a5c2e', String(HP.houseCount(S))) +
+  $('people').innerHTML = gbar('Residents', S.cit.length / 1500, '#2f6fd6', (S.cit.length * HP.PPL).toLocaleString('en-US')) + gbar('Children per family', E.tfr / 3.5, '#8e44ad', E.tfr.toFixed(1)) + gbar('Homes', HP.houseCount(S) / 1000, '#7a5c2e', String(HP.houseCount(S))) +
     `<svg viewBox="0 0 300 50" preserveAspectRatio="none" style="width:100%;height:50px;margin-top:8px" role="img" aria-label="Population by year">${pops.map((h, i) => `<rect x="${(i * 300 / pops.length).toFixed(1)}" y="${(48 - h.pop / pmx * 46).toFixed(1)}" width="${Math.max(1, 300 / pops.length - 1).toFixed(1)}" height="${(h.pop / pmx * 46).toFixed(1)}" fill="#2f6fd6"/>`).join('')}</svg><p class="d">Population by year since founding.</p>`;
   $('minds').innerHTML = (M.clans.sort((a, b) => b.n - a.n).map(c => `<div class="off"><span class="dot" style="background:${c.bold > 0.3 ? '#d4202a' : c.bold < -0.3 ? '#999' : '#e8772e'}"></span><b>${esc(c.clan)} family</b><span class="w">${c.bold > 0.3 ? 'emboldened' : c.bold < -0.3 ? 'lying low' : 'cautious'}</span><span class="r">${c.best ? 'Favors ' + esc(c.best) : 'Still learning'}${c.worst ? ' · avoids ' + esc(c.worst) : ''} · ${c.n} lessons</span></div>`).join('') || '<p class="d">Learning switched on in December 2026. The first lessons come when a scheme is exposed or stays hidden for two years.</p>') +
     gbar('Citizens who believe protest works', M.belief, '#1f9d55') + gbar('Street network: chance a march wins now', M.street, '#2f6fd6');
   $('nn').innerHTML = `<p class="d" style="margin-top:10px"><b>${M.params.toLocaleString('en-US')}</b> learned weights across ${M.clans.length + M.solo} political minds and the street network.</p>`;
   const FV = HP.faithsView(S), ftot = Math.max(1, S.cit.length);
   $('faiths').innerHTML = FV.list.map(f => `<div class="off"><span class="dot" style="background:${f.col}"></span><b>${esc(f.name)}</b><span class="w">${Math.round(f.n / ftot * 100)}%</span><span class="r">${esc(f.kind)}${f.bloc ? ' · votes as a bloc' : ''}${f.leader ? ' · led by ' + esc(f.leader) : ''}${f.exposed ? ' · under investigation' : ''} · tolerance ${Math.round(f.tol * 100)}</span></div>`).join('') + `<p class="d" style="margin-top:8px">${Math.round(FV.none / ftot * 100)}% belong to no faith. ${FV.total} faiths have existed since the founding.</p>`;
-  $('fheat').innerHTML = gbar('Interfaith tension', Math.min(1, FV.heat / 1.5), FV.heat > 0.8 ? '#c0392b' : '#7a5c9e', FV.heat > 0.8 ? 'high' : FV.heat > 0.3 ? 'rising' : 'calm') + `<p class="d" style="margin-top:8px">${FV.law < 0 ? 'An anti-discrimination ordinance protects every faith.' : FV.law > 0 ? 'A "morality ordinance" restricts smaller faiths.' : 'No law on religious discrimination yet.'}</p>`;
+  $('fheat').innerHTML = gbar('Interfaith tension', Math.min(1, FV.heat / 1.5), FV.heat > 0.8 ? '#c0392b' : '#7a5c9e', FV.heat > 0.8 ? 'high' : FV.heat > 0.3 ? 'rising' : 'calm') + `<p class="d" style="margin-top:8px">${FV.law < 0 ? 'An anti-discrimination law protects every faith.' : FV.law > 0 ? 'A "morality law" restricts smaller faiths.' : 'No law on religious discrimination yet.'}</p>`;
   $('fchron').innerHTML = S.news.filter(n => n.cat === 'FAITH' && n.imp >= 3 && visible(n)).slice(-6).reverse().map(n => `<li><b>${esc(HP.fmt(n.day))}</b> ${esc(n.h)}</li>`).join('') || '<li>No major faith stories yet.</li>';
   const FV2 = HP.fiscView(S), pc = x => Math.round(x * 100) + '%', bmax = Math.max(0.3, ...FV2.burden);
   $('taxes').innerHTML = ['Poor families', 'Middle class', 'Rich families'].map((k, i) => gbar(k, FV2.burden[i] / bmax, ['#c0392b', '#e8772e', '#2f6fd6'][i], pc(FV2.burden[i]) + ' of income')).join('') +
@@ -240,25 +241,25 @@ function renderPanels() {
   const bud = Math.max(1, S.budget), pay = FV2.due + FV2.service;
   $('debt').innerHTML = gbar('Total debt', Math.min(1, FV2.total / (bud * 4)), FV2.total > bud * 3 ? '#c0392b' : '#7a5c9e', HP.peso(FV2.total)) + gbar('Owed per resident', Math.min(1, FV2.perRes / 60000), '#7a5c9e', '₱' + Math.round(FV2.perRes).toLocaleString('en-US')) +
     gbar('Budget spent on debt this year', Math.min(1, pay / bud), pay / bud > 0.2 ? '#c0392b' : '#2f6fd6', pc(pay / bud)) + gbar('Missed payments', Math.min(1, FV2.arrears / (bud * 0.5)), '#c0392b', HP.peso(FV2.arrears)) +
-    `<p class="d" style="margin-top:8px">${FV2.arrears > 0.5 ? '<b>The town is in default.</b> Unpaid amounts grow 12% a year. ' : ''}The law caps debt payments at 20% of regular income; nothing in Heils Pippin enforces it. ${S.loans.some(l => l.seized) ? 'A foreign lender now collects some of the town\'s revenue as collateral.' : ''}</p>`;
+    `<p class="d" style="margin-top:8px">${FV2.arrears > 0.5 ? '<b>The Philippines is in default.</b> Unpaid amounts grow 12% a year. ' : ''}Congress sets a national borrowing ceiling, then raises it whenever it is reached. ${S.loans.some(l => l.seized) ? 'A foreign lender now collects some of the national revenue as collateral.' : ''}</p>`;
   const LST = { build: 'being built', ok: 'working', idle: 'does not work', paid: 'paid off' };
   $('loans').innerHTML = FV2.loans.map(l => `<li><b>${esc(l.name)}</b>: ${HP.peso(l.amt)} from ${esc(l.lender)} at ${(l.rate * 100).toFixed(1)}% · ${l.broken && l.st === 'paid' ? 'Never worked; paid off' : LST[l.st]}${l.seized ? ', collateral seized' : ''}${l.st !== 'paid' ? `, ${HP.peso(l.bal)} left to Year ${l.y0 + l.term}` : ''}.</li>`).join('') || '<li>No loans yet.</li>';
   const DV = HP.disView(S), dl = DV.recent, dsum = k => S.dis.reduce((a, d) => a + d[k], 0), dn = S.dis.reduce((a, d) => a + d.need, 0) || 1;
-  $('dis').innerHTML = (DV.active.length ? DV.active.map(d => `<div class="off"><span class="dot" style="background:#c0392b"></span><b>${esc(d.name)}</b><span class="w">${Math.round(Math.min(1, (d.gov + d.mutual) / d.need) * 100)}% of needs met</span><span class="r">day ${S.day - d.day + 1}${d.deaths ? ' · ' + (d.deaths * 100).toLocaleString('en-US') + ' dead' : ''}${d.stolen ? ' · ' + HP.peso(d.stolen) + ' missing' : ''}${d.pantry ? ' · pantries open' : ''}</span></div>`).join('') : '<p class="k">No active emergency. The town is between disasters.</p>') +
+  $('dis').innerHTML = (DV.active.length ? DV.active.map(d => `<div class="off"><span class="dot" style="background:#c0392b"></span><b>${esc(d.name)}</b><span class="w">${Math.round(Math.min(1, (d.gov + d.mutual) / d.need) * 100)}% of needs met</span><span class="r">day ${S.day - d.day + 1}${d.deaths ? ' · ' + (d.deaths * HP.EVT).toLocaleString('en-US') + ' dead' : ''}${d.stolen ? ' · ' + HP.peso(d.stolen) + ' missing' : ''}${d.pantry ? ' · pantries open' : ''}</span></div>`).join('') : '<p class="k">No active emergency. The country is between disasters.</p>') +
     gbar('Official relief delivered', dsum('gov') / dn, '#2f6fd6', HP.peso(dsum('gov'))) + gbar('Relief money gone missing', dsum('stolen') / dn, '#c0392b', HP.peso(dsum('stolen'))) + gbar('Given by neighbors', dsum('mutual') / dn, '#1f9d55', HP.peso(dsum('mutual'))) +
-    `<p class="d" style="margin-top:8px">${DV.lockdown ? 'The town is under pandemic lockdown. ' : ''}${DV.ash ? 'Ash from Mount Pippin still covers the farms. ' : ''}${DV.drought ? 'El Niño drought: fields are dry. ' : ''}${S.dis.length ? `Figures cover the last ${S.dis.length} crises on record.` : ''}</p>`;
+    `<p class="d" style="margin-top:8px">${DV.lockdown ? 'The country is under pandemic lockdown. ' : ''}${DV.ash ? 'Ash from Taal Volcano still covers the farms. ' : ''}${DV.drought ? 'El Niño drought: fields are dry. ' : ''}${S.dis.length ? `Figures cover the last ${S.dis.length} crises on record.` : ''}</p>`;
   const mh = S.cit.filter(c => c.age > 15), mhi = mh.filter(c => c.help > 0.5).length / Math.max(1, mh.length), shares = S.dis.filter(d => d.phase === 'done').map(d => d.mutual / Math.max(1, d.gov + d.mutual));
   $('mutual').innerHTML = gbar('Mutual-aid habit', DV.mutual, '#1f9d55', Math.round(DV.mutual * 100) + '%') + gbar('Adults who step in to help', mhi, '#0d7a5f', Math.round(mhi * 100) + '%') +
     (shares.length > 1 ? `<svg viewBox="0 0 300 50" preserveAspectRatio="none" style="width:100%;height:50px;margin-top:8px" role="img" aria-label="Share of help from neighbors, by crisis">${shares.map((v, i) => `<rect x="${(i * 300 / shares.length).toFixed(1)}" y="${(48 - v * 46).toFixed(1)}" width="${Math.max(1, 300 / shares.length - 2).toFixed(1)}" height="${(v * 46 + 1).toFixed(1)}" fill="#1f9d55"/>`).join('')}</svg><p class="d">Share of help that came from neighbors, crisis by crisis.</p>` : '');
   $('dchron').innerHTML = dl.map(d => `<li><b>${esc(HP.fmt(d.day))}</b> ${esc(d.name)}: ${HP.peso(d.gov)} delivered${d.stolen ? ', ' + HP.peso(d.stolen) + ' missing' : ''}, ${HP.peso(d.mutual)} from neighbors${d.phase !== 'done' ? ' (ongoing)' : ''}.</li>`).join('') || '<li>No disasters yet.</li>';
-  $('inv').innerHTML = gbar('Investor confidence', E.conf, E.conf > 0.5 ? '#1f9d55' : '#c0392b') + (invs.map(i => `<div class="off"><span class="dot" style="background:${i.st === 'gone' ? '#999' : '#0d7a5f'}"></span><b>${esc(i.name)}</b><span class="w">${i.st === 'gone' ? 'left' : i.st === 'build' ? 'building' : (i.jobs * 100) + ' jobs'}</span><span class="r">${esc(HP.SECT[i.s].label)} · arrived ${esc(HP.fmt(i.day))}</span></div>`).join('') || '<p class="d">No foreign investor has trusted the town yet.</p>');
+  $('inv').innerHTML = gbar('Investor confidence', E.conf, E.conf > 0.5 ? '#1f9d55' : '#c0392b') + (invs.map(i => `<div class="off"><span class="dot" style="background:${i.st === 'gone' ? '#999' : '#0d7a5f'}"></span><b>${esc(i.name)}</b><span class="w">${i.st === 'gone' ? 'left' : i.st === 'build' ? 'building' : (i.jobs * 100) + ' jobs'}</span><span class="r">${esc(HP.SECT[i.s].label)} · arrived ${esc(HP.fmt(i.day))}</span></div>`).join('') || '<p class="d">No foreign investor has trusted the country yet.</p>');
   const tot = I.power.corrupt + I.power.people || 1, c = I.power.corrupt / tot * 100;
   $('mc').style.width = c + '%'; $('mp').style.width = (100 - c) + '%';
   $('mcl').textContent = `Corruption ${Math.round(c)}%`; $('mpl').textContent = `People ${Math.round(100 - c)}%`;
   const ups = S.news.filter(n => visible(n) && (/FLEES|Crackdown|GUILTY|PEOPLE POWER|pulls out|breaks with/.test(n.h) || (n.cat === 'CRIME' && n.imp >= 5)));
   const items = S.elections.map(e => ({ day: e.day, t: `<b>Year ${HP.cal(e.day).y} election.</b> ${esc(e.mayor)} (${esc(e.party)}) wins. Families ${e.dyn}/8 seats, reformers ${e.ref}/8.` }))
     .concat(ups.map(n => ({ day: n.day, t: `<b>${esc(HP.fmt(n.day))}.</b> ${esc(n.h)}` }))).sort((a, b) => b.day - a.day).slice(0, 12);
-  $('chron').innerHTML = items.map(i => `<li>${i.t}</li>`).join('') || '<li>The town is young.</li>';
+  $('chron').innerHTML = items.map(i => `<li>${i.t}</li>`).join('') || '<li>The simulation is young.</li>';
 }
 function drawSpark() {
   const sv = $('spark'), W = sv.clientWidth || 300, H = sv.clientHeight || 110, h = S.hist.slice(-24);
@@ -281,10 +282,10 @@ if (seen && now.hours - seen > 30) {
   const ev = S.news.filter(n => visible(n) && (n.day > d0 || (n.day === d0 && n.hr > h0)));
   const top = ev.filter(n => n.imp >= 3).sort((a, b) => b.imp - a.imp || b.day - a.day).slice(0, 10);
   const gh = Math.round(now.hours - seen);
-  modal('While you were away', `<p>${gh >= 48 ? Math.round(gh / 24) + ' days' : gh + ' hours'} passed in Heils Pippin. The Herald printed ${ev.length} stories.</p><ul>${top.map(n => `<li><b>${esc(HP.fmt(n.day))}</b> — ${esc(n.h)}</li>`).join('')}</ul>`);
+  modal('While you were away', `<p>${gh >= 48 ? Math.round(gh / 24) + ' days' : gh + ' hours'} passed in the simulated Philippines. The Herald printed ${ev.length} stories.</p><ul>${top.map(n => `<li><b>${esc(HP.fmt(n.day))}</b> — ${esc(n.h)}</li>`).join('')}</ul>`);
   for (const n of S.news) if (n.day < d0) seenIds.add(n.id);
 } else if (!seen) {
-  modal('Welcome to Heils Pippin', `<p>A river town of about ${(S.cit.length * 100).toLocaleString('en-US')} people, run for three generations by political families. Every official and citizen is a simulated agent with greed, fear, memory and a family. The town runs its own economy: taxes, prices, jobs, debt, overseas workers, uneven healthcare and foreign AI investors who come and go.</p><p>The town lives on its own: one real minute is one hour there. Schemes are hatched, typhoons test the flood walls, reporters dig, courts take years, citizens are born, grow up remembering what happened to their parents, march, and every six years they vote.</p><p><b>You can only read the news.</b> Open a story to see where it happened.</p>`);
+  modal('Welcome to the Kapuluan Herald', `<p>The Philippines, about ${(S.cit.length * HP.PPL).toLocaleString('en-US')} people, run for generations by political families. The offices are real: President, Senate, Congress, the Commission on Audit, the Ombudsman and the Sandiganbayan. The officials are invented. Every official and citizen is a simulated agent with greed, fear, memory and a family. The republic runs its own economy: taxes, prices, jobs, debt, overseas workers, uneven healthcare and foreign AI investors who come and go.</p><p>It lives on its own: one real minute is one hour there. Schemes are hatched, typhoons test the flood walls, reporters dig, courts take years, citizens are born, grow up remembering what happened to their parents, march, and every six years they elect a president who cannot run again.</p><p><b>You can only read the news.</b> Open a story to see where it happened.</p>`);
   for (const n of S.news) if (now.day - n.day > 20) seenIds.add(n.id);
 } else for (const n of S.news) if (now.day - n.day > 3) seenIds.add(n.id);
 saveSeen();
@@ -319,7 +320,7 @@ function initWorld() {
     g.fillStyle = '#ffcc00'; g.fillRect(0, 0, 256, 96); g.fillStyle = '#d4202a'; g.fillRect(0, 0, 256, 22);
     g.fillStyle = '#111'; g.font = 'bold 20px Oswald, Impact, sans-serif'; g.textAlign = 'center';
     const words = text.split(' · '); words.forEach((w, i) => g.fillText(w, 128, 48 + i * 22, 240));
-    g.fillStyle = '#fff'; g.font = 'bold 14px sans-serif'; g.fillText('MUNICIPALITY OF HEILS PIPPIN', 128, 16);
+    g.fillStyle = '#fff'; g.font = 'bold 14px sans-serif'; g.fillText('REPUBLIKA NG PILIPINAS', 128, 16);
     const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter;
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t })); sp.position.set(x, y, z); sp.scale.set(1.9, 0.72, 1); signGroup.add(sp); signs.push(sp);
   }
@@ -418,7 +419,7 @@ function initWorld() {
   const walkers = []; for (let k = 0; k < PMAX; k++) { const i = roads[Math.floor(Math.random() * roads.length)]; walkers.push({ x: i % N + 0.5, z: Math.floor(i / N) + 0.5, tx: 0, tz: 0, sp: 0.5 + Math.random() * 0.5, c: SHIRT[k % 8], pz: { x: 16 + Math.random() * 5, z: 16 + Math.random() * 5 } }); bodies.setColorAt(k, Cc.set(SHIRT[k % 8])); signs2.setColorAt(k, Cc.set(Math.random() < 0.5 ? '#ffffff' : '#d4202a')); }
   walkers.forEach(w => { w.tx = w.x; w.tz = w.z; });
   const clouds = new THREE.Group(); scene.add(clouds);
-  // Mount Pippin, beyond the farms
+  // Taal Volcano, beyond the farms
   const volc = new THREE.Group(); scene.add(volc); const vmat = c => new THREE.MeshLambertMaterial({ color: c });
   for (let l = 0; l < 7; l++) { const w = 9 - l * 1.15, m = new THREE.Mesh(new THREE.BoxGeometry(w, 1, w), vmat(l > 4 ? '#6d655c' : l % 2 ? '#5e7b45' : '#55703e')); m.position.set(-9, -1.2 + l, N + 6); volc.add(m); }
   const crater = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.3, 1.6), vmat('#3a2f2a')); crater.position.set(-9, 5.8, N + 6); volc.add(crater);
@@ -486,14 +487,14 @@ function initWorld() {
 function hud() {
   const chips = [`<span class="chip">${HP.fmt(now.day)}</span>`];
   if (S.storm) chips.push(`<span class="chip r">Typhoon ${esc(S.storm.name)}</span>`);
-  else if (S.flood > 0.1) chips.push(`<span class="chip r">Flooding in Ilog</span>`);
+  else if (S.flood > 0.1) chips.push(`<span class="chip r">Flooding in Bicol</span>`);
   if (S.campaign) chips.push(`<span class="chip y">Campaign season</span>`);
-  if (S.protest.lvl) chips.push(`<span class="chip r">${['', 'Rally at the plaza', 'Mass march', 'People Power'][S.protest.lvl]}</span>`);
+  if (S.protest.lvl) chips.push(`<span class="chip r">${['', 'Rally at EDSA', 'Mass march', 'People Power'][S.protest.lvl]}</span>`);
   if (S.ec.arrears > 0.5) chips.push(`<span class="chip r">Behind on loan payments</span>`);
-  if (S.loans && S.loans.some(l => l.seized && l.st !== 'paid')) chips.push(`<span class="chip r">Lender collects town revenue</span>`);
+  if (S.loans && S.loans.some(l => l.seized && l.st !== 'paid')) chips.push(`<span class="chip r">Lender collects national revenue</span>`);
   if (S.lockdown) chips.push(`<span class="chip r">Pandemic lockdown</span>`);
   else if (S.outbreak > 0) chips.push(`<span class="chip">Health emergency</span>`);
-  if (S.ash > 0) chips.push(`<span class="chip r">Ashfall from Mount Pippin</span>`);
+  if (S.ash > 0) chips.push(`<span class="chip r">Ashfall from Taal</span>`);
   if (S.drought > 0) chips.push(`<span class="chip y">El Niño drought</span>`);
   const act = (S.dis || []).filter(d => d.phase !== 'done' && !['typhoon'].includes(d.k) || (d.k === 'typhoon' && d.phase !== 'done' && !S.storm)); if (act.length) chips.push(`<span class="chip">Relief: ${esc(act[act.length - 1].name)}</span>`);
   if (S.ec.outDays) chips.push(`<span class="chip">Brownout</span>`);

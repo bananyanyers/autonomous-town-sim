@@ -1,12 +1,12 @@
-# Seed prompt: build your own living town
+# Seed prompt: build your own living town or country
 
-Copy the prompt below into Claude, or any capable coding model, to build a town like Heils Pippin for another country, city or theme. Replace the bracketed choices. Ask the model to research before it writes code.
+Copy the prompt below into Claude, or any capable coding model, to build a world like the Kapuluan Herald (a self-running Philippines; formerly the town of Heils Pippin) for another country, city or theme. Replace the bracketed choices. Ask the model to research before it writes code.
 
 ---
 
 Build an autonomous, observer-only "living town" simulation as a static web page that anyone can visit.
 
-**Premise.** A fictional town called [TOWN NAME] in [COUNTRY/REGION]. AI politicians scam AI citizens, using patterns drawn from publicly reported corruption cases in [COUNTRY]. AI citizens live, work, remember, protest, sometimes rebel, and vote every [6] game years. The viewer cannot intervene. Their only interaction is reading the town's newspaper and opening stories, which moves the camera to where each story happened. The game never ends: reform and entrenched corruption are eras, not endings.
+**Premise.** Either [COUNTRY] at national scale with real offices, regions and agencies but invented officials (the reference build does this for the Philippines: President, Senate, Congress, COA, Ombudsman, Sandiganbayan; one presidential term), or a fictional town called [TOWN NAME] in [COUNTRY/REGION]. At national scale, let each agent stand for a fixed number of people and each scheme for a program of many contracts, and scale money and casualty figures to match. AI politicians scam AI citizens, using patterns drawn from publicly reported corruption cases in [COUNTRY]. AI citizens live, work, remember, protest, sometimes rebel, and vote every [6] game years. The viewer cannot intervene. Their only interaction is reading the town's newspaper and opening stories, which moves the camera to where each story happened. The game never ends: reform and entrenched corruption are eras, not endings.
 
 **Research first.** Search recent, reputable news and research for:
 1. Major corruption scandals and their mechanics: ghost projects, kickback percentages, fake NGOs, confidential funds, overpriced procurement, import cartels, vote buying, dynasties.
@@ -20,7 +20,7 @@ Keep a source list with URLs. Cite only what the searches actually returned. Fic
 **Agents.**
 - *Politicians:* greed, honesty, fear, charisma and wealth. They run schemes, collude, feud, leak rivals' deals, field relatives when term-limited, buy votes, and hire killers when threatened. Greed drifts with impunity and with what their peers do.
 - *Justice:* exposure through audit, press, disasters, whistleblowers and rivals, then inquiry, prosecution and trial. Low conviction odds, lowest for big fish. Acquittals raise impunity.
-- *Citizens:* class, district, age, job, anger, trust, memory, awareness and vote-buying susceptibility. A threshold-cascade protest model escalates rally → mass march → uprising, which can oust the mayor or end in a crackdown.
+- *Citizens:* class, district, age, job, anger, trust, memory, awareness and vote-buying susceptibility. A threshold-cascade protest model escalates rally → mass march → uprising, which can oust the head of government or end in a crackdown.
 - *Life cycle:* birth, aging, natural and unnatural death (disaster, untreated illness, crime, assassination, revenge). Children inherit their parents' memory, loyalties and grudges. Heirs continue or renounce a family's legacy.
 - *Learning:* give each political family a small from-scratch neural network (situation inputs → predicted payoff per scheme), trained online by gradient descent on real outcomes, plus a shared citizen network predicting whether protest wins. Use only + and * so all browsers agree. Hidden schemes are rewarded and exposure or jail is punished; protest wins raise citizens' belief that marching works, while crackdowns and fatigue lower it. Heirs inherit or reject the lessons.
 - *Faith:* fictional faiths that residents found, split and leave: churches, breakaway congregations, reform movements and cults with prophets and failed doomsday dates. Children inherit faith, bigger intolerant faiths discriminate against smaller ones (jobs, housing, schools, rare riots), bloc-voting churches endorse candidates, and abusive cults face exposure, stalled probes or police sieges. Never name or mock a real religion.
@@ -38,4 +38,4 @@ Keep a source list with URLs. Cite only what the searches actually returned. Fic
 
 ---
 
-Reference implementation: the Heils Pippin folder (`index.html`, `sim.js`, `data/issues.js`, `tools/`). Read `README.md` for the architecture, hosting and data rules.
+Reference implementation: the autonomous-town-sim repository (`index.html`, `sim.js`, `data/issues.js`, `tools/`). Read `README.md` for the architecture, hosting and data rules.

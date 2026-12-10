@@ -1,4 +1,4 @@
-/* Pippin TV: a voxel "news photo" for every Herald story.
+/* Kapuluan TV: a voxel "news photo" for every Herald story.
    Clicking a story builds a small 3D pixel scene of the event (flood, protest, courtroom, raid...),
    renders it at low resolution and scales it up with hard pixels. A broadcast overlay sits on top:
    the channel bug, a LIVE tag, the headline chyron, and a card linking the real-life news report the
@@ -19,10 +19,10 @@
     if (/compound|sect leader|prophet|chosen|world did not end|cult|holy ark|kingdom of|divine mission|celestial|last light/.test(t)) return /surround|raid|standoff|surrender|tunnel|barricade/.test(t) ? 'raid' : 'cult';
     if (/^after the |nasaan ang tulong/.test(t)) return 'relief';
     if (/tax-delinquency auction|lose homes at/.test(t)) return 'auction';
-    if (/daily fee|sales levy|vendor and tricycle|strike against new fees|assessor|reassess|idle-land|amnesty|delinquents/.test(t)) return 'tax';
-    if (/\bloan\b|exim|bonds|takes over the town|does not work|opens$|restructures|finances; /.test(t) && !/EXPOSÉ/.test(c)) return 'infra';
+    if (/daily fee|sales levy|vendor and tricycle|strike against new fees|assessor|reassess|idle-land|amnesty|delinquents|excise|vat exemptions|valuation law|train 2/.test(t)) return 'tax';
+    if (/\bloan\b|exim|bonds|takes over the country|does not work|opens$|restructures|finances; /.test(t) && !/EXPOSÉ/.test(c)) return 'infra';
     if (/EXPOSÉ|BUDGET|COURT|INQUIRY/.test(c)) { /* scandals keep their own scenes */ }
-    else if (/mount pippin|erupts|ashfall/.test(t)) return 'eruption';
+    else if (/taal volcano|erupts|ashfall/.test(t)) return 'eruption';
     else if (/earthquake|magnitude/.test(t)) return 'quake';
     else if (/fire guts|blaze|stalls lost/.test(t)) return 'fire';
     else if (/el niño|drought|fields crack/.test(t)) return 'drought';
@@ -285,9 +285,9 @@
     const ok = init();
     if (ok) wrap.appendChild(renderer.domElement); else { const f = document.createElement('div'); f.className = 'tvcanvas tvfallback'; wrap.appendChild(f); }
     const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    wrap.insertAdjacentHTML('beforeend', `<div class="tvbug">PIPPIN TV</div><div class="tvlive">${n.imp >= 4 ? 'BREAKING' : 'LIVE'}</div>
+    wrap.insertAdjacentHTML('beforeend', `<div class="tvbug">KAPULUAN TV</div><div class="tvlive">${n.imp >= 4 ? 'BREAKING' : 'LIVE'}</div>
       ${sens ? '<div class="tvwarn">Image blurred: this story involves death or abuse</div>' : ''}
-      <div class="tvchyron"><b>${esc(n.cat)}</b><span>${esc(n.h)}</span></div>
+      <div class="tvchyron"><b>${esc(({ TOWN: 'NATION', COUNCIL: 'CONGRESS' })[n.cat] || n.cat)}</b><span>${esc(n.h)}</span></div>
       ${src ? `<a class="tvreal" href="${esc(src.u)}" target="_blank" rel="noopener"><small>Real-life parallel</small>${esc(src.t)}</a>` : ''}
       <div class="tvnote">Voxel reconstruction. Not a photograph.</div>`);
     container.prepend(wrap); host = wrap;
