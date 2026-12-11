@@ -9,6 +9,7 @@
 
   // real-life parallels for stories that carry no source of their own
   const PARALLEL = {
+    port: 'ferry', checkpoint: 'eo41', cityhall: 'mandanas',
     flood: 'typhoon', weather: 'typhoon', crime: 'pressKill', obituary: 'typhoon', protest: 'march', court: 'bigfish', inquiry: 'discaya',
     money: 'flood', election: 'votebuy', faith: 'incvote', cult: 'socorro', raid: 'kojc', bias: 'faithbias', market: 'x_rice-emergency',
     invest: 'fdi', tax: 'train', auction: 'rpvara', infra: 'chico', eruption: 'taal', quake: 'yolanda', fire: 'yolanda', drought: 'x_rice-emergency', pantry: 'pantry', relief: 'epal', pandemic: 'pharmally', health: 'hospital', school: 'x_learning-poverty', council: 'dynasty', env: 'x_reclamation', town: 'dynasty', hub: 'pogo'
@@ -16,6 +17,8 @@
 
   function pickScene(n) {
     const t = (n.h + ' ' + n.b).toLowerCase(), c = n.cat;
+    if (c === 'TRADE') return /checkpoint|pass-through|bans pork|truckers/.test(t) ? 'checkpoint' : /hearing|senate/.test(t) ? 'inquiry' : /rice costs|prices|market/.test(t) && !/ship|port|ferr/.test(t) ? 'market' : 'port';
+    if (c === 'LOCAL') return /checkpoint|bans pork|pass-through|truckers/.test(t) ? 'checkpoint' : /quarry/.test(t) ? 'env' : /local elections|wins|violence|shot/.test(t) ? 'election' : 'cityhall';
     if (/compound|sect leader|prophet|chosen|world did not end|cult|holy ark|kingdom of|divine mission|celestial|last light/.test(t)) return /surround|raid|standoff|surrender|tunnel|barricade/.test(t) ? 'raid' : 'cult';
     if (/^after the |nasaan ang tulong/.test(t)) return 'relief';
     if (/tax-delinquency auction|lose homes at/.test(t)) return 'auction';
@@ -65,6 +68,7 @@
     return true;
   }
 
+  const t0txt = n => (n.h + ' ' + n.b).toLowerCase();
   function build(kind, n) {
     const T = root.THREE, r = rnd(n.id + 7);
     while (scene.children.length) { const o = scene.children.pop(); if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }
@@ -265,7 +269,26 @@
         for (let k = 0; k < 40; k++) { const p = box(-6 + r() * 12, 0.1, -1.4 + r() * 2.8, 0.15, 0.04, 0.1, SH[Math.floor(r() * 8)]); const sp = 0.3 + r() * 0.4; anim.push(tt => { p.position.x = -6 + ((tt * sp + k) % 12); }); }
         box(2, 0, -4.5, 3, 1.2, 1.5, '#9aa3ab'); box(3, 1.2, -4.2, 0.3, 2.2, 0.3, '#f39c12'); for (let k = 0; k < 4; k++) person(-4 + k * 1.3, 2.3, { shirt: SH[k] });
         break; }
-      default: { // council, town
+      case 'port': {
+        const sink = /capsiz|sink|sank/.test(t0txt(n)), storm = /typhoon|halts|stranded/.test(t0txt(n));
+        box(-8, -0.3, -6, 16, 0.25, 12, '#2f6fa8'); const wv = box(-8, -0.06, -6, 16, 0.04, 12, '#3f8fd0', { alpha: 0.6 }); anim.push(tt => { wv.position.y = -0.04 + Math.sin(tt * 1.5) * 0.04; });
+        box(-6, 0, 1.2, 12, 0.25, 3, '#9a9da2'); for (let k = 0; k < 6; k++) box(-5.8 + k * 2.2, -0.3, 1.25, 0.2, 0.3, 0.2, '#6b5a45');
+        const ship = new root.THREE.Group(); scene.add(ship);
+        const sb = (x, y, z, w, h, d, col) => { const m = new root.THREE.Mesh(G, new root.THREE.MeshLambertMaterial({ color: col })); m.scale.set(w, h, d); m.position.set(x + w / 2, y + h / 2, z + d / 2); ship.add(m); };
+        sb(-4, -0.2, -2.8, 7, 0.9, 2, '#f4f2ec'); sb(-4, 0.25, -2.81, 7, 0.15, 0.02, '#2e6db4'); sb(-1.5, 0.7, -2.6, 3.5, 0.8, 1.6, '#ffffff'); sb(-1.3, 1.05, -2.62, 3.1, 0.2, 0.02, '#334'); sb(0.6, 1.5, -2.1, 0.3, 0.8, 0.3, '#d4202a');
+        if (sink) { ship.rotation.z = 0.35; ship.position.y = -0.5; } else anim.push(tt => { ship.position.y = Math.sin(tt * 1.2) * 0.06; ship.rotation.z = Math.sin(tt * 0.9) * 0.02; });
+        for (let k = 0; k < 4; k++) box(-5.5 + k * 1.3, 0.25, 3, 1.1, 0.7, 0.9, ['#c0392b', '#2f6fd6', '#1f9d55', '#e8772e'][k]);
+        for (let k = 0; k < (storm ? 12 : 6); k++) person(-1 + (k % 6) * 0.7, 1.7 + Math.floor(k / 6) * 0.6, { y: 0.25, shirt: SH[k % 8] });
+        if (storm) rain(120);
+        target = [0, 0.6, 0]; break; }
+      case 'checkpoint': {
+        ground('#6dbb4f', 14); box(-7, 0, -1.2, 14, 0.04, 2.4, '#7d8085'); for (let k = 0; k < 6; k++) box(-6 + k * 2.3, 0.04, -0.05, 1, 0.01, 0.1, '#f4f1e6');
+        box(-0.3, 0, -1.6, 0.2, 1, 0.2, '#c0392b'); const bar = box(-0.3, 0.9, -1.6, 0.12, 0.12, 2.8, '#ffffff'); anim.push(tt => { bar.material.color.set(Math.floor(tt * 2) % 2 ? '#ffffff' : '#d4202a'); });
+        box(1.2, 0, -3.2, 1.6, 1.4, 1.4, '#f4f2ec'); box(1.1, 1.4, -3.3, 1.8, 0.12, 1.6, '#1f4f9a');
+        for (let k = 0; k < 3; k++) { const x = -6.5 + k * 2.1; box(x, 0.2, -0.9, 1.3, 1.1, 1.2, ['#e8b400', '#2f6fd6', '#c0392b'][k]); box(x + 1.3, 0.2, -0.85, 0.5, 0.8, 1.1, '#dfe6ee'); box(x + 0.2, 0, -1, 0.3, 0.3, 0.1, '#111'); box(x + 1.3, 0, -1, 0.3, 0.3, 0.1, '#111'); }
+        person(0.4, 0.4, { shirt: '#1d3f8f' }); person(0.9, -2.1, { shirt: '#1d3f8f' }); person(-1.2, 1.6, { shirt: '#ffffff' });
+        target = [-1, 0.6, -0.5]; break; }
+      default: { // council, town, cityhall
         ground('#d3c19a', 12); box(-4, 0, -4, 8, 2.8, 1.5, '#f4f2ec'); for (let k = 0; k < 7; k++) box(-3.6 + k * 1.15, 0, -2.6, 0.18, 2.8, 0.18, '#ffffff'); box(-4.2, 2.8, -4.2, 8.4, 0.3, 1.9, '#b8432f'); box(-0.05, 3.1, -3.3, 0.06, 1.5, 0.06, '#ddd'); const flag = box(0.01, 4.1, -3.3, 0.7, 0.4, 0.03, '#1f9d55'); anim.push(tt => { flag.rotation.y = Math.sin(tt * 3) * 0.3; });
         box(-0.6, 0, -1.2, 1.2, 1, 0.5, '#5d4037'); person(-0.15, -1.6, { y: 0, shirt: kind === 'council' ? '#e8772e' : '#ffffff' }); box(-0.05, 1, -0.95, 0.04, 0.35, 0.04, '#111');
         for (let k = 0; k < 3; k++) tarp(-4 + k * 3, 1.5, -2.45, ['#e8772e', '#2f6fd6', '#1f9d55'][k]);
@@ -287,7 +310,7 @@
     const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     wrap.insertAdjacentHTML('beforeend', `<div class="tvbug">KAPULUAN TV</div><div class="tvlive">${n.imp >= 4 ? 'BREAKING' : 'LIVE'}</div>
       ${sens ? '<div class="tvwarn">Image blurred: this story involves death or abuse</div>' : ''}
-      <div class="tvchyron"><b>${esc(({ TOWN: 'NATION', COUNCIL: 'CONGRESS' })[n.cat] || n.cat)}</b><span>${esc(n.h)}</span></div>
+      <div class="tvchyron"><b>${esc(({ TOWN: 'NATION', COUNCIL: 'CONGRESS', LOCAL: 'PROVINCES' })[n.cat] || n.cat)}</b><span>${esc(n.h)}</span></div>
       ${src ? `<a class="tvreal" href="${esc(src.u)}" target="_blank" rel="noopener"><small>Real-life parallel</small>${esc(src.t)}</a>` : ''}
       <div class="tvnote">Voxel reconstruction. Not a photograph.</div>`);
     container.prepend(wrap); host = wrap;

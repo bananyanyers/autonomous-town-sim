@@ -34,6 +34,7 @@ button{font:inherit;color:inherit}
 .chip{background:rgba(10,12,14,.72);color:#fff;border-radius:4px;padding:4px 9px;font-size:13px;font-weight:600;white-space:nowrap}
 .chip.y{background:var(--yel);color:#111}.chip.r{background:var(--red)}
 .lbl{position:absolute;transform:translate(-50%,-50%);font:700 13px Oswald,sans-serif;color:#fff;text-shadow:0 1px 2px #000,0 0 6px rgba(0,0,0,.6);pointer-events:none;white-space:nowrap}
+.lbl.big{font-size:clamp(15px,2vw,22px);letter-spacing:.18em;color:#fffbe8}.lbl.sm{font-size:11px;font-weight:500;opacity:.92}.lbl.tour{font-size:14px;font-weight:700;background:rgba(10,12,14,.7);padding:2px 8px;border-radius:3px}
 .pin{position:absolute;width:22px;height:22px;margin:-30px 0 0 -11px;pointer-events:none;display:none}
 .pin::before{content:"";position:absolute;inset:0;border-radius:50% 50% 50% 0;background:var(--yel);border:3px solid #111;transform:rotate(-45deg)}
 .pin::after{content:"";position:absolute;left:50%;top:100%;width:30px;height:10px;margin:8px 0 0 -15px;border-radius:50%;border:2px solid var(--yel);animation:ring 1.4s infinite}
@@ -53,7 +54,7 @@ button{font:inherit;color:inherit}
 .n:focus-visible,.filters button:focus-visible,.more:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
 .k{font-size:13px;color:var(--mute);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .tag{font-weight:800;color:#fff;background:#555;padding:1px 6px;border-radius:3px;font-size:12px}
-.t-EXPOSÉ,.t-CRIME{background:var(--red)}.t-COURT,.t-INQUIRY{background:#6b3fa0}.t-PROTEST{background:#c0392b}.t-ELECTION{background:var(--blu)}.t-WEATHER{background:#1f7a8c}.t-OBITUARY{background:#222}.t-COUNCIL,.t-POLITICS{background:var(--org)}.t-ECONOMY,.t-MARKET{background:#0d7a5f}.t-ENVIRONMENT{background:#4d7c2a}.t-HEALTH,.t-SCHOOLS{background:#b0306a}.t-FAITH{background:#7a5c9e}
+.t-EXPOSÉ,.t-CRIME{background:var(--red)}.t-COURT,.t-INQUIRY{background:#6b3fa0}.t-PROTEST{background:#c0392b}.t-ELECTION{background:var(--blu)}.t-WEATHER{background:#1f7a8c}.t-OBITUARY{background:#222}.t-COUNCIL,.t-POLITICS{background:var(--org)}.t-ECONOMY,.t-MARKET{background:#0d7a5f}.t-ENVIRONMENT{background:#4d7c2a}.t-HEALTH,.t-SCHOOLS{background:#b0306a}.t-FAITH{background:#7a5c9e}.t-TRADE{background:#1b5e8c}.t-LOCAL{background:#8a5a1c}
 .tv{position:relative;margin:4px 0 12px;border-radius:4px;overflow:hidden;background:#111;aspect-ratio:16/9}
 .tvcanvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
 .tvfallback{background:repeating-linear-gradient(45deg,#2a2d34 0 12px,#33363e 12px 24px)}
@@ -123,6 +124,11 @@ footer{padding:16px max(3vw,16px) 28px;color:var(--mute);font-size:13px}
   <div><h2>Chronicle</h2><p class="d">Elections every six years, and the days the country will remember.</p><ul class="chron" id="chron"></ul></div>
 </section>
 <section class="band econ">
+  <div><h2>The islands</h2><p class="d">Luzon, the Visayas and Mindanao each grow, catch and make different things. What one island lacks must come by sea, so prices differ from island to island.</p><div id="isles"></div></div>
+  <div><h2>Trade between islands</h2><p class="d">Cargo ships and roll-on ferries carry rice, fish, pork, sugar, fruit and factory goods between ports. Typhoons, pork bans, smuggling and checkpoint fees all show up in the price of food.</p><div id="trade"></div></div>
+  <div><h2>Local governments</h2><p class="d">45 cities and towns elect mayors, and provinces elect governors, every three years. Many seats pass from parent to child. Local officials run their own schemes.</p><div id="lgus"></div></div>
+</section>
+<section class="band econ">
   <div><h2>The economy</h2><p class="d">The Philippines runs its own economy: taxes, prices, wages, jobs, debt and remittances from overseas Filipino workers.</p><div id="econ"></div></div>
   <div><h2>Who gets care</h2><p class="d">Chance of reaching a doctor in time, by region. Metro Manila has private hospitals; Bicol and Mindanao rely on understaffed provincial hospitals.</p><div id="care"></div></div>
   <div><h2>AI investors</h2><p class="d">Foreign AI-run firms arrive when the country looks stable and leave when it doesn't.</p><div id="inv"></div></div>
@@ -163,14 +169,14 @@ footer{padding:16px max(3vw,16px) 28px;color:var(--mute);font-size:13px}
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const SEED = 20261002;
-const S = window.HP_SNAPSHOT && window.HP_SNAPSHOT.engine <= HP.ENGINE ? HP.restore(window.HP_SNAPSHOT) : HP.create(SEED); window.HP_STATE = S;
+const S = window.HP_SNAPSHOT && window.HP_SNAPSHOT.engine <= HP.ENGINE && window.HP_SNAPSHOT.engine >= 10 ? HP.restore(window.HP_SNAPSHOT) : HP.create(SEED); window.HP_STATE = S;
 let now = HP.gameNow(Date.now());
 HP.advance(S, Math.max(now.day, S.day));
 const visible = n => n.day < now.day || (n.day === now.day && n.hr <= now.hr);
 
 /* ---------------- Paper ---------------- */
-const CATL = { TOWN: 'NATION', COUNCIL: 'CONGRESS' };
-const FILTERS = [['All', null], ['Scandals', ['EXPOSÉ', 'BUDGET', 'TECH', 'FARMS']], ['Courts', ['COURT', 'INQUIRY']], ['Streets', ['PROTEST']], ['Elections', ['ELECTION', 'POLITICS', 'COUNCIL']], ['Economy', ['ECONOMY', 'MARKET', 'HEALTH', 'SCHOOLS', 'ENVIRONMENT']], ['Faith', ['FAITH']], ['Taxes and debt', n => /loan|Loan|fee|levy|tax|Tax|amnesty|auction|debt|bonds|Exim|reassess|assessor|Idle-land|delinquent|does not work|opens$/.test(n.h)], ['Disasters', n => /TYPHOON|Typhoon|typhoon|flood|Flood|PANDEMIC|pandemic|Lockdown|lockdown|earthquake|ERUPTS|El Niño|Fire guts|Leptospirosis|Outbreak|relief|Relief|pantry|Nasaan|emergency fund|After the/.test(n.h) || ['typhoon', 'taal', 'yolanda', 'epal', 'pantry'].includes(n.src)], ['Life and death', ['OBITUARY', 'CRIME']], ['Weather', ['WEATHER']]];
+const CATL = { TOWN: 'NATION', COUNCIL: 'CONGRESS', LOCAL: 'PROVINCES' };
+const FILTERS = [['All', null], ['Scandals', ['EXPOSÉ', 'BUDGET', 'TECH', 'FARMS']], ['Courts', ['COURT', 'INQUIRY']], ['Streets', ['PROTEST']], ['Elections', ['ELECTION', 'POLITICS', 'COUNCIL']], ['Provinces', ['LOCAL']], ['Trade', ['TRADE']], ['Economy', ['ECONOMY', 'MARKET', 'HEALTH', 'SCHOOLS', 'ENVIRONMENT']], ['Faith', ['FAITH']], ['Taxes and debt', n => /loan|Loan|fee|levy|tax|Tax|amnesty|auction|debt|bonds|Exim|reassess|assessor|Idle-land|delinquent|does not work|opens$/.test(n.h)], ['Disasters', n => /TYPHOON|Typhoon|typhoon|flood|Flood|PANDEMIC|pandemic|Lockdown|lockdown|earthquake|ERUPTS|El Niño|Fire guts|Leptospirosis|Outbreak|relief|Relief|pantry|Nasaan|emergency fund|After the/.test(n.h) || ['typhoon', 'taal', 'yolanda', 'epal', 'pantry'].includes(n.src)], ['Life and death', ['OBITUARY', 'CRIME']], ['Weather', ['WEATHER']]];
 let filt = 0, shown = 40, openId = null, seenIds = new Set(), lastVisCount = 0;
 $('filters').innerHTML = FILTERS.map((f, i) => `<button aria-pressed="${i === 0}" data-i="${i}">${f[0]}</button>`).join('');
 $('filters').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; filt = +b.dataset.i; shown = 40; for (const x of $('filters').children) x.setAttribute('aria-pressed', x === b); renderFeed(); });
@@ -253,6 +259,16 @@ function renderPanels() {
     (shares.length > 1 ? `<svg viewBox="0 0 300 50" preserveAspectRatio="none" style="width:100%;height:50px;margin-top:8px" role="img" aria-label="Share of help from neighbors, by crisis">${shares.map((v, i) => `<rect x="${(i * 300 / shares.length).toFixed(1)}" y="${(48 - v * 46).toFixed(1)}" width="${Math.max(1, 300 / shares.length - 2).toFixed(1)}" height="${(v * 46 + 1).toFixed(1)}" fill="#1f9d55"/>`).join('')}</svg><p class="d">Share of help that came from neighbors, crisis by crisis.</p>` : '');
   $('dchron').innerHTML = dl.map(d => `<li><b>${esc(HP.fmt(d.day))}</b> ${esc(d.name)}: ${HP.peso(d.gov)} delivered${d.stolen ? ', ' + HP.peso(d.stolen) + ' missing' : ''}, ${HP.peso(d.mutual)} from neighbors${d.phase !== 'done' ? ' (ongoing)' : ''}.</li>`).join('') || '<li>No disasters yet.</li>';
   $('inv').innerHTML = gbar('Investor confidence', E.conf, E.conf > 0.5 ? '#1f9d55' : '#c0392b') + (invs.map(i => `<div class="off"><span class="dot" style="background:${i.st === 'gone' ? '#999' : '#0d7a5f'}"></span><b>${esc(i.name)}</b><span class="w">${i.st === 'gone' ? 'left' : i.st === 'build' ? 'building' : (i.jobs * 100) + ' jobs'}</span><span class="r">${esc(HP.SECT[i.s].label)} · arrived ${esc(HP.fmt(i.day))}</span></div>`).join('') || '<p class="d">No foreign investor has trusted the country yet.</p>');
+  const IV = HP.islesView(S), fmx = Math.max(30, ...IV.flow), PRN = ['Luzon and Visayas', 'Visayas and Mindanao', 'Luzon and Mindanao'];
+  $('isles').innerHTML = IV.groups.map(g => `<div class="off"><span class="dot" style="background:${g.rp > 1.12 ? '#c0392b' : g.rp > 1.04 ? '#e8772e' : '#1f9d55'}"></span><b>${g.n}</b><span class="w">₱${g.rice}/kg rice</span><span class="r">${Math.round(g.pop / Math.max(1, S.cit.length) * 100)}% of people · prices ×${g.rp.toFixed(2)}${g.short.length ? ' · short of ' + esc(g.short.join(', ')) : ''}${g.ban ? ' · bans pork from ' + esc(g.ban) : ''}</span></div>`).join('') +
+    `<p class="d" style="margin-top:10px">${IV.halt ? '<b>Sea travel is suspended</b> while a typhoon passes. ' : ''}${IV.asf ? `African swine fever is spreading in ${esc(IV.asf)}. ` : ''}${IV.smug ? 'Smuggled rice is flooding the ports. ' : ''}</p>`;
+  $('trade').innerHTML = IV.flow.map((f, k) => gbar(PRN[k], f / fmx, '#1b5e8c', 'food and goods for ' + Math.round(f * HP.PPL / 1e6 * 10) / 10 + 'M people')).join('') +
+    gbar('Luzon–Samar bridge', IV.bridge, '#2f6fd6', IV.bridge ? Math.round(IV.bridge * 100) + '% working' : 'not built') +
+    `<p class="d" style="margin-top:8px">${IV.cabo ? 'Foreign ships may carry cargo between Philippine ports. ' : 'Only Philippine ships may carry cargo between local ports (cabotage). '}</p><ul class="chron">${S.news.filter(n => n.cat === 'TRADE' && visible(n)).slice(-4).reverse().map(n => `<li><b>${esc(HP.fmt(n.day))}</b> ${esc(n.h)}</li>`).join('') || '<li>No trade stories yet.</li>'}</ul>`;
+  const LG = IV.lgus, cnt = f => LG.filter(f).length;
+  $('lgus').innerHTML = ['Luzon', 'Visayas', 'Mindanao'].map((g, k) => { const a = LG.filter(l => l.g === k); return `<div class="off"><span class="dot" style="background:#8a5a1c"></span><b>${g}</b><span class="w">${a.length} LGUs</span><span class="r">${a.filter(l => l.dyn).length} family-run · ${a.filter(l => l.ref).length} reformers · ${a.filter(l => l.ally).length} allied with the President · services ${Math.round(a.reduce((s2, l) => s2 + l.svc, 0) / Math.max(1, a.length) * 100)}%</span></div>`; }).join('') +
+    gbar('City halls held by political families', cnt(l => l.dyn) / LG.length, '#e8772e', `${cnt(l => l.dyn)} of ${LG.length}`) + gbar('Stolen by local officials', Math.min(1, IV.lstolen / Math.max(1, S.stolen)), '#c0392b', HP.peso(IV.lstolen)) +
+    `<ul class="chron">${LG.filter(l => l.st !== 'office' || l.scandals).sort((a, b) => b.scandals - a.scandals).slice(0, 4).map(l => `<li><b>${esc(l.name)}</b>, ${esc(l.prov)}: Mayor ${esc(l.mayor)}${l.st === 'susp' ? ' (suspended)' : ''} · ${l.scandals} scandal${l.scandals === 1 ? '' : 's'}</li>`).join('') || '<li>No local scandals yet.</li>'}</ul>`;
   const tot = I.power.corrupt + I.power.people || 1, c = I.power.corrupt / tot * 100;
   $('mc').style.width = c + '%'; $('mp').style.width = (100 - c) + '%';
   $('mcl').textContent = `Corruption ${Math.round(c)}%`; $('mpl').textContent = `People ${Math.round(100 - c)}%`;
@@ -285,7 +301,7 @@ if (seen && now.hours - seen > 30) {
   modal('While you were away', `<p>${gh >= 48 ? Math.round(gh / 24) + ' days' : gh + ' hours'} passed in the simulated Philippines. The Herald printed ${ev.length} stories.</p><ul>${top.map(n => `<li><b>${esc(HP.fmt(n.day))}</b> — ${esc(n.h)}</li>`).join('')}</ul>`);
   for (const n of S.news) if (n.day < d0) seenIds.add(n.id);
 } else if (!seen) {
-  modal('Welcome to the Kapuluan Herald', `<p>The Philippines, about ${(S.cit.length * HP.PPL).toLocaleString('en-US')} people, run for generations by political families. The offices are real: President, Senate, Congress, the Commission on Audit, the Ombudsman and the Sandiganbayan. The officials are invented. Every official and citizen is a simulated agent with greed, fear, memory and a family. The republic runs its own economy: taxes, prices, jobs, debt, overseas workers, uneven healthcare and foreign AI investors who come and go.</p><p>It lives on its own: one real minute is one hour there. Schemes are hatched, typhoons test the flood walls, reporters dig, courts take years, citizens are born, grow up remembering what happened to their parents, march, and every six years they elect a president who cannot run again.</p><p><b>You can only read the news.</b> Open a story to see where it happened.</p>`);
+  modal('Welcome to the Kapuluan Herald', `<p>The Philippines, about ${(S.cit.length * HP.PPL).toLocaleString('en-US')} people, run for generations by political families. The offices are real: President, Senate, Congress, the Commission on Audit, the Ombudsman and the Sandiganbayan. The officials are invented. Every official and citizen is a simulated agent with greed, fear, memory and a family. The republic runs its own economy: taxes, prices, jobs, debt, overseas workers, uneven healthcare and foreign AI investors who come and go.</p><p>It lives on its own: one real minute is one hour there. Schemes are hatched, typhoons test the flood walls, reporters dig, courts take years, citizens are born, grow up remembering what happened to their parents, march, and every six years they elect a president who cannot run again.</p><p>The map is the archipelago: Luzon, the Visayas and Mindanao trade by sea, and 45 cities and provinces elect their own mayors and governors every three years.</p><p><b>You can only read the news.</b> Open a story to see where it happened.</p>`);
   for (const n of S.news) if (now.day - n.day > 20) seenIds.add(n.id);
 } else for (const n of S.news) if (now.day - n.day > 3) seenIds.add(n.id);
 saveSeen();
@@ -304,7 +320,7 @@ function initWorld() {
   const hemi = new THREE.HemisphereLight(0xdfefff, 0x4a5a3a, 0.65); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffffff, 0.8); scene.add(sun);
   const geo = new THREE.BoxGeometry(1, 1, 1);
-  const MAX = 42000;
+  const MAX = 42000, PZ = S.civic && S.civic.plaza != null ? S.civic.plaza : 0;
   const stat = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial(), MAX); scene.add(stat);
   const winMat = new THREE.MeshBasicMaterial({ color: 0x3a4a5a }); const wins = new THREE.InstancedMesh(geo, winMat, 6000); scene.add(wins);
   const M = new THREE.Matrix4(), Cc = new THREE.Color(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SC = new THREE.Vector3();
@@ -312,7 +328,9 @@ function initWorld() {
   const hsh = (x, z, k) => { const s = Math.sin(x * 127.1 + z * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
   function box(x, y, z, w, h, d, col, jit) { if (n >= MAX) return; M.compose(V.set(x + w / 2, y + h / 2, z + d / 2), Q, SC.set(w, h, d)); stat.setMatrixAt(n, M); Cc.set(col); if (jit) Cc.offsetHSL(0, 0, (hsh(x, z, y) - 0.5) * jit); stat.setColorAt(n, Cc); n++; }
   function win(x, y, z, w, h, d) { if (wn >= 6000) return; M.compose(V.set(x + w / 2, y + h / 2, z + d / 2), Q, SC.set(w, h, d)); wins.setMatrixAt(wn++, M); }
-  const gy = i => { const d = S.D[i]; return d === 0 ? 0.15 + S.E[i] * 0.35 : d === 1 ? 0.15 : d === 3 ? 0.1 : d === 2 ? 0 : -0.1; };
+  const gy = i => { if (i < 0 || i >= N * N) return -0.6; const t = S.T[i]; return t === 6 ? 0.12 + S.E[i] * 0.34 : t === 9 || t === 2 ? -0.6 : t === 10 ? 0.02 : t === 8 ? 0.27 : S.D[i] === 0 ? 0.16 : 0.12; };
+  const isWet = i => S.T[i] === 9;
+  const coast = i => { const x = i % N, z = (i / N) | 0; for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + a, Z = z + c; if (X < 0 || Z < 0 || X >= N || Z >= N) continue; if (isWet(Z * N + X) !== isWet(i)) return true; } return false; };
   const WALL = ['#f4e4c1', '#e9a9a0', '#a9d1e8', '#f2d06b', '#b9dfae', '#f3f1ec'], ROOF = ['#b8432f', '#2e6db4', '#3f8f5a', '#7a4f9a', '#c46a2b'];
   const signs = []; const signGroup = new THREE.Group(); scene.add(signGroup);
   function signSprite(text, x, y, z) {
@@ -338,10 +356,13 @@ function initWorld() {
     n = 0; wn = 0; while (signs.length) { const s = signs.pop(); signGroup.remove(s); s.material.map.dispose(); s.material.dispose(); }
     for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
       const i = z * N + x, t = S.T[i], d = S.D[i]; let y = gy(i);
+      if (t === 9) { if (coast(i)) box(x, -1.2, z, 1, 0.55, 1, '#cdbb8a', 0.05); continue; }
+      if (t === 10) { box(x + 0.1, -1.2, z + 0.1, 0.8, 1.2, 0.8, '#6b5a45'); box(x, 0, z, 1, 0.1, 1, '#9a7a4f', 0.05); box(x + 0.6, 0.1, z + 0.6, 0.12, 0.9, 0.12, '#e8b400'); box(x + 0.1, 0.95, z + 0.6, 0.62, 0.08, 0.12, '#e8b400'); for (let k = 0; k < 2; k++) box(x + 0.1, 0.1 + k * 0.22, z + 0.1, 0.4, 0.2, 0.3, ['#c0392b', '#2f6fd6'][(x + k) % 2]); continue; }
       if (t === 2 || t === 8) { box(x, -1.2, z, 1, 0.6, 1, '#7d6b4c'); if (t === 8) { box(x - 0.02, 0.05, z + 0.15, 1.04, 0.14, 0.7, '#9a9da2'); box(x, 0.19, z + 0.12, 1, 0.08, 0.06, '#d9d4c7'); box(x, 0.19, z + 0.82, 1, 0.08, 0.06, '#d9d4c7'); } continue; }
-      const col = t === 1 ? '#8b8f94' : t === 4 ? ((x + z) % 2 ? '#e3d3b0' : '#d3c19a') : t === 3 ? '#86b84a' : t === 7 ? '#8a7b5a' : d === 0 ? '#5fae4c' : d === 4 ? '#7cae52' : '#6dbb4f';
+      const beach = t === 0 && coast(i);
+      const col = t === 1 ? '#8b8f94' : t === 4 ? ((x + z) % 2 ? '#e3d3b0' : '#d3c19a') : t === 3 ? '#86b84a' : t === 7 ? '#8a7b5a' : t === 6 ? (S.E[i] >= 3 ? '#4d7a3a' : S.E[i] === 2 ? '#5a8a40' : '#679a48') : beach ? '#e2d3a2' : d === 0 ? '#5fae4c' : d === 4 ? '#7cae52' : '#6dbb4f';
       box(x, -1.2, z, 1, y + 1.2, 1, col, t === 1 ? 0.02 : 0.06);
-      if (t === 1 && (x === 18 || z === 12 || z === 26) && (x + z) % 2) box(x + 0.45, y, z + 0.45, 0.1, 0.01, 0.1, '#f4f1e6');
+      if (t === 6 && S.E[i] >= 3 && !S.b[i]) box(x + 0.2, y, z + 0.2, 0.6, 0.25, 0.6, '#7d7a70', 0.08);
       if (t === 3) for (let r = 0; r < 4; r++) box(x + 0.05, y, z + 0.08 + r * 0.24, 0.9, 0.12 + hsh(x, z, r) * 0.08, 0.12, S.ash > 0 ? '#9a9890' : S.drought > 0 ? '#b49a5c' : (S.day % 365) > 250 && (S.day % 365) < 300 ? '#d8c25a' : '#6fae3a', 0.08);
       if (t === 7) {
         const dk = S.dikes.find(k => k.tiles.includes(i));
@@ -349,7 +370,7 @@ function initWorld() {
         if (dk && dk.sign && dk.tiles[Math.floor(dk.tiles.length / 2)] === i) { const sch = S.schemes.find(s => s.id === dk.sch); box(x + 0.48, y, z + 0.48, 0.06, 1.1, 0.06, '#555'); box(x + 0.1, y + 1, z + 0.45, 0.8, 0.45, 0.06, '#ffcc00'); signSprite(`FLOOD CONTROL · ${dk.ghost ? 'COMPLETED' : 'PROJECT'} · ${sch ? HP.peso(sch.amt) : ''}`, x + 0.5, y + 1.9, z + 0.5); }
       }
       const b = S.b[i];
-      if (!b) { if ((t === 5 || t === 0) && hsh(x, z, 9) > (d === 0 ? 0.55 : 0.8)) tree(x, z, y, d === 4 || hsh(x, z, 3) > 0.7); else if (t === 3 && hsh(x, z, 7) > 0.93) tree(x, z, y, true); continue; }
+      if (!b) { if ((t === 5 || t === 0 || t === 6) && hsh(x, z, 9) > (t === 6 ? 0.45 : d === 0 ? 0.55 : 0.8)) tree(x, z, y, beach || d === 4 || hsh(x, z, 3) > 0.7); else if (t === 3 && hsh(x, z, 7) > 0.93) tree(x, z, y, true); continue; }
       if (b.k === 'part') continue;
       const own = b.own != null ? HP.pol(S, b.own) : null;
       switch (b.k) {
@@ -369,6 +390,9 @@ function initWorld() {
         case 'market': if (b.burnt > S.day) { for (let a = 0; a < 6; a++) for (let c = 0; c < 3; c++) { const sx = x + 0.2 + a * 0.45, sz = z + 0.2 + c * 0.55; box(sx, y, sz, 0.35, 0.12 + hsh(a, c, 4) * 0.12, 0.35, hsh(a, c, 5) > 0.5 ? '#2b2522' : '#4a3f38'); } box(x + 0.1, y + 0.7, z + 0.1, 1.2, 0.06, 0.8, '#3a3633'); box(x + 0.1, y, z + 0.1, 0.08, 0.7, 0.08, '#2b2522'); box(x + 2.8, y, z + 1.8, 0.08, 0.4, 0.08, '#2b2522'); break; } for (let a = 0; a < 6; a++) for (let c = 0; c < 3; c++) { const sx = x + 0.2 + a * 0.45, sz = z + 0.2 + c * 0.55; box(sx, y, sz, 0.35, 0.3, 0.35, '#c79d62'); box(sx - 0.03, y + 0.45, sz - 0.03, 0.41, 0.06, 0.41, ['#d4202a', '#ffcc00', '#2f6fd6', '#1f9d55', '#e8772e'][(a + c) % 5]); box(sx, y + 0.3, sz, 0.04, 0.15, 0.04, '#666'); } box(x + 0.1, y + 0.75, z + 0.1, 2.8, 0.08, 1.8, '#9aa3ab'); break;
         case 'court': box(x + 0.15, y, z + 0.15, 1.7, 0.04, 1.7, '#b7b2a6'); box(x + 0.2, y + 0.04, z + 0.98, 1.6, 0.01, 0.04, '#fff'); for (const zz of [0.2, 1.72]) { box(x + 0.97, y, z + zz, 0.06, 0.8, 0.06, '#444'); box(x + 0.85, y + 0.8, z + zz - 0.02, 0.3, 0.2, 0.06, '#fff'); } box(x + 0.15, y, z + 0.15, 1.7, 0.6, 0.02, '#9a9fa6'); break;
         case 'port': box(x, y - 0.05, z + 0.3, 1.8, 0.08, 0.4, '#8a6a3f'); box(x + 0.1, y, z + 0.1, 0.4, 0.5, 0.4, '#e8e4da'); box(x + 0.05, y + 0.5, z + 0.05, 0.5, 0.06, 0.5, '#2e6db4'); break;
+        case 'mhall': { const L = S.lgu[b.lgu], pc = L && HP.PARTIES[L.mayor.party] ? HP.PARTIES[L.mayor.party].color : '#888', big = L && L.r >= 4;
+          box(x + 0.08, y, z + 0.12, 0.84, big ? 0.75 : 0.5, 0.72, '#f4f2ec', 0.03); box(x + 0.04, y + (big ? 0.75 : 0.5), z + 0.08, 0.92, 0.1, 0.8, pc); for (let k = 0; k < 3; k++) box(x + 0.16 + k * 0.28, y, z + 0.08, 0.08, big ? 0.75 : 0.5, 0.08, '#ffffff');
+          box(x + 0.46, y + (big ? 0.85 : 0.6), z + 0.46, 0.05, 0.7, 0.05, '#ddd'); box(x + 0.51, y + (big ? 1.35 : 1.1), z + 0.46, 0.3, 0.18, 0.03, L && L.mayor.st !== 'office' ? '#555' : '#1f9d55'); win(x + 0.2, y + 0.22, z + 0.11, 0.6, 0.12, 0.02); break; }
         case 'shed': box(x + 0.2, y, z + 0.4, 0.05, 0.6, 0.05, '#666'); box(x + 0.75, y, z + 0.4, 0.05, 0.6, 0.05, '#666'); box(x + 0.15, y + 0.6, z + 0.3, 0.7, 0.06, 0.4, '#e8772e'); box(x + 0.2, y + 0.05, z + 0.45, 0.6, 0.12, 0.15, '#999'); break;
         case 'sign': box(x + 0.2, y, z + 0.2, 0.6, 0.02, 0.6, '#9b8a63'); box(x + 0.48, y, z + 0.48, 0.06, 1.1, 0.06, '#555'); box(x + 0.1, y + 1, z + 0.45, 0.8, 0.45, 0.06, '#ffcc00'); signSprite(b.label || 'PROJECT · COMPLETED', x + 0.5, y + 1.9, z + 0.5); break;
         case 'tower': { const h = 0.4 + 4.2 * (b.st === 'build' ? b.prog : 1); box(x + 0.1, y, z + 0.1, 0.8, h, 0.8, b.st === 'build' ? '#a5a8ad' : '#c9ccd1', 0.03); for (let k = 0; k < Math.floor(h / 0.38); k++) win(x + 0.15, y + 0.15 + k * 0.38, z + 0.09, 0.7, 0.12, 0.02); if (b.st === 'build') { box(x + 0.05, y, z + 0.05, 0.06, h + 0.4, 0.06, '#f39c12'); box(x - 0.6, y + h + 0.4, z + 0.05, 1.8, 0.06, 0.06, '#f39c12'); } break; }
@@ -397,16 +421,16 @@ function initWorld() {
       }
     }
     // plaza acacia and flagpole
-    const py = 0.15; box(18.4, py, 18.4, 0.3, 0.9, 0.3, '#6b4e2e'); box(17.2, py + 0.8, 17.2, 2.6, 0.5, 2.6, '#3f8f3a', 0.1); box(17.6, py + 1.25, 17.6, 1.8, 0.3, 1.8, '#4ea845', 0.1);
+    const py = gy(PZ), px0 = PZ % N + 1, pz0 = ((PZ / N) | 0) + 1; box(px0 + 0.35, py, pz0 + 0.35, 0.3, 0.9, 0.3, '#6b4e2e'); box(px0 - 0.8, py + 0.8, pz0 - 0.8, 2.6, 0.5, 2.6, '#3f8f3a', 0.1); box(px0 - 0.4, py + 1.25, pz0 - 0.4, 1.8, 0.3, 1.8, '#4ea845', 0.1);
     // campaign tarpaulins
     if (S.campaign && S.cands) { const cs = S.cands.mayor.map(id => HP.pol(S, id)).filter(Boolean); let k = 0; for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) { const i = z * N + x; if (S.T[i] === 1 && (x + z * 3) % 5 === 0 && cs.length) { box(x + 0.1, gy(i) + 0.9, z + 0.45, 0.8, 0.35, 0.04, partyColor(cs[k++ % cs.length])); } } }
     stat.count = n; stat.instanceMatrix.needsUpdate = true; if (stat.instanceColor) stat.instanceColor.needsUpdate = true;
     wins.count = wn; wins.instanceMatrix.needsUpdate = true;
   }
   // water, rain, people, clouds
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(N + 20, N + 20), new THREE.MeshLambertMaterial({ color: 0x3a8fd6, transparent: true, opacity: 0.82 }));
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(N * 4, N * 4), new THREE.MeshLambertMaterial({ color: 0x2f86c8, transparent: true, opacity: 0.8 }));
   water.rotation.x = -Math.PI / 2; water.position.set(N / 2, -0.35, N / 2); scene.add(water);
-  const sea = new THREE.Mesh(new THREE.BoxGeometry(N + 40, 1, N + 40), new THREE.MeshLambertMaterial({ color: 0x2f6f3a })); sea.position.set(N / 2, -1.8, N / 2); scene.add(sea);
+  const sea = new THREE.Mesh(new THREE.BoxGeometry(N * 4, 1, N * 4), new THREE.MeshLambertMaterial({ color: 0x143c66 })); sea.position.set(N / 2, -1.8, N / 2); scene.add(sea);
   const RAIN = 1400, rg = new THREE.BufferGeometry(), rp = new Float32Array(RAIN * 3);
   for (let k = 0; k < RAIN; k++) { rp[k * 3] = Math.random() * N; rp[k * 3 + 1] = Math.random() * 14; rp[k * 3 + 2] = Math.random() * N; }
   rg.setAttribute('position', new THREE.BufferAttribute(rp, 3));
@@ -416,23 +440,34 @@ function initWorld() {
   const roads = []; for (let i = 0; i < N * N; i++) if (S.T[i] === 1 || S.T[i] === 8 || S.T[i] === 4) roads.push(i);
   const isRoad = new Set(roads);
   const SHIRT = ['#d4202a', '#2f6fd6', '#f2d06b', '#1f9d55', '#ffffff', '#e8772e', '#7a4f9a', '#333'];
-  const walkers = []; for (let k = 0; k < PMAX; k++) { const i = roads[Math.floor(Math.random() * roads.length)]; walkers.push({ x: i % N + 0.5, z: Math.floor(i / N) + 0.5, tx: 0, tz: 0, sp: 0.5 + Math.random() * 0.5, c: SHIRT[k % 8], pz: { x: 16 + Math.random() * 5, z: 16 + Math.random() * 5 } }); bodies.setColorAt(k, Cc.set(SHIRT[k % 8])); signs2.setColorAt(k, Cc.set(Math.random() < 0.5 ? '#ffffff' : '#d4202a')); }
+  const walkers = []; for (let k = 0; k < PMAX; k++) { const i = roads[Math.floor(Math.random() * roads.length)]; walkers.push({ x: i % N + 0.5, z: Math.floor(i / N) + 0.5, tx: 0, tz: 0, sp: 0.5 + Math.random() * 0.5, c: SHIRT[k % 8], pz: { x: PZ % N - 1 + Math.random() * 5, z: ((PZ / N) | 0) - 1 + Math.random() * 5 } }); bodies.setColorAt(k, Cc.set(SHIRT[k % 8])); signs2.setColorAt(k, Cc.set(Math.random() < 0.5 ? '#ffffff' : '#d4202a')); }
   walkers.forEach(w => { w.tx = w.x; w.tz = w.z; });
   const clouds = new THREE.Group(); scene.add(clouds);
   // Taal Volcano, beyond the farms
   const volc = new THREE.Group(); scene.add(volc); const vmat = c => new THREE.MeshLambertMaterial({ color: c });
-  for (let l = 0; l < 7; l++) { const w = 9 - l * 1.15, m = new THREE.Mesh(new THREE.BoxGeometry(w, 1, w), vmat(l > 4 ? '#6d655c' : l % 2 ? '#5e7b45' : '#55703e')); m.position.set(-9, -1.2 + l, N + 6); volc.add(m); }
-  const crater = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.3, 1.6), vmat('#3a2f2a')); crater.position.set(-9, 5.8, N + 6); volc.add(crater);
+  const VX = HP.TAAL[0] + 0.5, VZ = HP.TAAL[1] + 0.5;
+  for (let l = 0; l < 4; l++) { const w = 1.5 - l * 0.32, m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.32, w), vmat(l > 2 ? '#6d655c' : l % 2 ? '#5e7b45' : '#55703e')); m.position.set(VX, -0.3 + l * 0.32, VZ); volc.add(m); }
+  const crater = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.08, 0.3), vmat('#3a2f2a')); crater.position.set(VX, 0.98, VZ); volc.add(crater);
   const plume = new THREE.Group(); volc.add(plume); for (let k = 0; k < 14; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: k % 3 ? 0x8a8680 : 0x6c6863, transparent: true, opacity: 0.85 })); m.userData.k = k; plume.add(m); }
   for (let k = 0; k < 7; k++) { const c = new THREE.Group(); for (let j = 0; j < 4; j++) { const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 })); m.scale.set(2 + Math.random() * 2, 0.6, 1.5 + Math.random()); m.position.set(j * 1.3, Math.random() * 0.4, Math.random()); c.add(m); } c.position.set(Math.random() * N, 9 + Math.random() * 3, Math.random() * N); clouds.add(c); }
-  // labels
-  $('labels').innerHTML = HP.DISTRICTS.map((d, i) => `<div class="lbl" data-i="${i}">${d}</div>`).join('');
-  const lbls = [...$('labels').children];
-  let ver = -1, season = null, last = performance.now(), ang = 0.7, cx = N / 2, cz = N / 2, zoom = 1;
+  // inter-island shipping: each route runs pier to pier through its sea lanes
+  const SMAX = 64, hull = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial(), SMAX), deck = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial(), SMAX); scene.add(hull, deck);
+  const pierXZ = name => { const l = S.lgu.find(q => q.name === name); return l && l.pier >= 0 ? [l.pier % N + 0.5, ((l.pier / N) | 0) + 0.5] : l ? [l.x + 0.5, l.z + 0.5] : [0, 0]; };
+  const lanes = HP.ROUTES.map(r => { const pts = [pierXZ(r[0])].concat(r[2].map(w => [HP.GX(w[0]), HP.GZ(w[1])]), [pierXZ(r[1])]); const cum = [0]; for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1])); return { pts, cum, len: cum[cum.length - 1], roro: r[3] === 'roro' }; });
+  function along(L, u) { const d = u * L.len; let k = 1; while (k < L.cum.length - 1 && L.cum[k] < d) k++; const a = L.pts[k - 1], b = L.pts[k], s2 = (d - L.cum[k - 1]) / Math.max(1e-6, L.cum[k] - L.cum[k - 1]); return [a[0] + (b[0] - a[0]) * s2, a[1] + (b[1] - a[1]) * s2, Math.atan2(b[1] - a[1], b[0] - a[0])]; }
+  const UP = new THREE.Vector3(0, 1, 0), OFF = new THREE.Vector3();
+  // labels: the three island groups, and towns when the camera comes close
+  const GL = [['LUZON', 121.4, 17.0], ['VISAYAS', 123.4, 11.9], ['MINDANAO', 125.1, 7.7]];
+  $('labels').innerHTML = GL.map(g => `<div class="lbl big">${g[0]}</div>`).join('') + S.lgu.map(l => `<div class="lbl sm">${esc(l.name)}</div>`).join('');
+  const lbls = [...$('labels').children], gl = lbls.slice(0, 3), ll = lbls.slice(3);
+  let lx0 = N, lx1 = 0, lz0 = N, lz1 = 0; for (let i = 0; i < N * N; i++) if (S.T[i] !== 9) { const x = i % N, z = (i / N) | 0; lx0 = Math.min(lx0, x); lx1 = Math.max(lx1, x); lz0 = Math.min(lz0, z); lz1 = Math.max(lz1, z); }
+  const MX = (lx0 + lx1 + 1) / 2, MZ = (lz0 + lz1 + 1) / 2 + 5, SPANX = (lx1 - lx0 + 1) / 2 + 3, SPANZ = (lz1 - lz0 + 1) * 0.33 + 3;
+  const TOUR = S.lgu.map((l, k) => k).sort((a, b) => ((a * 17) % 45) - ((b * 17) % 45));
+  let ver = -1, season = null, last = performance.now(), ang = Math.PI / 2, cx = MX, cz = MZ, zoom = 1, tourL = -1;
   const SKY = [[0, '#0b1530'], [5, '#1b2a55'], [6, '#f2a56b'], [8, '#87c3e8'], [16, '#87c3e8'], [18, '#f08a5d'], [19.5, '#2a2f5e'], [24, '#0b1530']];
   function sky(h) { for (let k = 0; k < SKY.length - 1; k++) if (h >= SKY[k][0] && h <= SKY[k + 1][0]) { const t = (h - SKY[k][0]) / (SKY[k + 1][0] - SKY[k][0]); return new THREE.Color(SKY[k][1]).lerp(new THREE.Color(SKY[k + 1][1]), t); } return new THREE.Color('#87c3e8'); }
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function resize() { const w = cv.clientWidth, h = cv.clientHeight; renderer.setSize(w, h, false); const a = w / h, f = (w < 600 ? 25 : 19) / zoom; cam.left = -f * a; cam.right = f * a; cam.top = f; cam.bottom = -f; cam.updateProjectionMatrix(); }
+  function resize() { const w = cv.clientWidth, h = cv.clientHeight; renderer.setSize(w, h, false); const a = w / h, f = Math.max(SPANZ, SPANX / a) / zoom; cam.left = -f * a; cam.right = f * a; cam.top = f; cam.bottom = -f; cam.updateProjectionMatrix(); }
   const ro = new ResizeObserver(resize); ro.observe(cv);
   const P = new THREE.Vector3();
   function frame(t) {
@@ -448,11 +483,12 @@ function initWorld() {
     water.material.color.set(day ? (S.storm || S.flood > 0.1 ? 0x7a6a4a : 0x3a8fd6) : 0x1d3a66);
     water.position.y += ((-0.35 + S.flood * 0.95 + (S.storm ? 0.08 : 0)) - water.position.y) * Math.min(1, dt * 0.6);
     rain.visible = !!S.storm; if (S.storm) { for (let k = 0; k < RAIN; k++) { rp[k * 3 + 1] -= dt * 18; if (rp[k * 3 + 1] < -0.3) rp[k * 3 + 1] = 14; } rg.attributes.position.needsUpdate = true; }
-    plume.visible = S.ash > 0; if (S.ash > 0) plume.children.forEach(m => { const k = m.userData.k, ph = ((t / 2600 + k / 14) % 1); m.position.set(-9 + Math.sin(k * 2.1) * ph * 3 + ph * 6, 6 + ph * 14, N + 6 - ph * 4); const sc = 1 + ph * 3.5; m.scale.set(sc, sc, sc); });
+    plume.visible = S.ash > 0; if (S.ash > 0) plume.children.forEach(m => { const k = m.userData.k, ph = ((t / 2600 + k / 14) % 1); m.position.set(VX + Math.sin(k * 2.1) * ph * 1.2 + ph * 3, 1.2 + ph * 7, VZ - ph * 2); const sc = 0.4 + ph * 1.8; m.scale.set(sc, sc, sc); });
     clouds.children.forEach((c, k) => { c.position.x += dt * (0.3 + k * 0.05); if (c.position.x > N + 8) c.position.x = -8; c.visible = !!S.storm || k < 4; });
-    // camera: slow orbit; breaking stories pull focus
-    if (!reduce) ang += dt * 0.035;
-    let tx = N / 2, tz = N / 2, tzm = 1; if (focus && t < focus.until) { tx = focus.x; tz = focus.z; tzm = 2.1; } else focus = null;
+    // camera: north stays up; it sways gently, tours a town every 40 seconds, and breaking stories pull focus
+    if (!reduce) ang = Math.PI / 2 + Math.sin(t / 21000) * 0.28;
+    let tx = MX, tz = MZ, tzm = 1; tourL = -1;
+    if (focus && t < focus.until) { tx = focus.x; tz = focus.z; tzm = 3.2; } else { focus = null; const ph = (t / 1000) % 40; if (!reduce && ph > 26) { const L = S.lgu[TOUR[Math.floor(t / 40000) % TOUR.length]]; tourL = L.id; tx = L.x + 0.5; tz = L.z + 0.5; tzm = 3; } }
     cx += (tx - cx) * Math.min(1, dt * 1.5); cz += (tz - cz) * Math.min(1, dt * 1.5);
     if (Math.abs(zoom - tzm) > 0.002) { zoom += (tzm - zoom) * Math.min(1, dt * 1.5); resize(); }
     cam.position.set(cx + Math.cos(ang) * 60, 52, cz + Math.sin(ang) * 60); cam.lookAt(cx, 0, cz);
@@ -464,7 +500,7 @@ function initWorld() {
       const w = walkers[k]; let x, z, bob = 0;
       if (k < prot) { w.x += (w.pz.x - w.x) * dt * 0.8; w.z += (w.pz.z - w.z) * dt * 0.8; x = w.x; z = w.z; bob = Math.abs(Math.sin(t / 300 + k)) * 0.06; }
       else { const dx = w.tx - w.x, dz = w.tz - w.z, dd = Math.hypot(dx, dz); if (dd < 0.05) { const ix = Math.floor(w.x), iz = Math.floor(w.z); const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(o => [ix + o[0], iz + o[1]]).filter(o => o[0] >= 0 && o[1] >= 0 && o[0] < N && o[1] < N && isRoad.has(o[1] * N + o[0])); const o = nb.length ? nb[Math.floor(Math.random() * nb.length)] : [ix, iz]; w.tx = o[0] + 0.3 + Math.random() * 0.4; w.tz = o[1] + 0.3 + Math.random() * 0.4; } else { w.x += dx / dd * w.sp * dt; w.z += dz / dd * w.sp * dt; } x = w.x; z = w.z; }
-      const i = Math.floor(z) * N + Math.floor(x), y = (S.T[i] === 8 ? 0.27 : S.T[i] === 2 ? 0 : (i >= 0 && i < N * N ? (S.D[i] === 0 ? 0.15 + S.E[i] * 0.35 : S.D[i] === 1 ? 0.15 : S.D[i] === 3 ? 0.1 : S.D[i] === 2 ? 0 : -0.1) : 0)) + bob;
+      const i = Math.floor(z) * N + Math.floor(x), y = Math.max(0, gy(i)) + bob;
       M.compose(V.set(x, y + 0.13, z), Q, SC.set(0.14, 0.26, 0.12)); bodies.setMatrixAt(k, M);
       M.compose(V.set(x, y + 0.32, z), Q, SC.set(0.12, 0.12, 0.12)); heads.setMatrixAt(k, M);
       M.compose(V.set(x, y + 0.52, z), Q, SC.set(k < prot && k % 3 === 0 ? 0.3 : 0.0001, 0.18, 0.03)); signs2.setMatrixAt(k, M);
@@ -472,10 +508,22 @@ function initWorld() {
     bodies.count = heads.count = signs2.count = total;
     bodies.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = signs2.instanceMatrix.needsUpdate = true;
     if (bodies.instanceColor) bodies.instanceColor.needsUpdate = true; if (signs2.instanceColor) signs2.instanceColor.needsUpdate = true;
+    // ships: fewer when trade dries up; all in port while a typhoon is near
+    let sn = 0; const vol = (S.trade && S.trade.vol) || [];
+    lanes.forEach((L, r) => { const v = vol[r] || 0, c = v <= 0 ? 0 : Math.min(4, Math.max(1, Math.round(v))); for (let j = 0; j < c && sn < SMAX; j++) {
+      let px, pz, hd; if (S.storm) { const a = L.pts[j % 2 ? L.pts.length - 1 : 0]; px = a[0] + (j >> 1) * 0.5; pz = a[1] + 0.4; hd = 0; }
+      else { let u = ((reduce ? 0 : t / 1000) * 0.45 / L.len + j / c + r * 0.13) % 2; const back = u > 1; if (back) u = 2 - u; [px, pz, hd] = along(L, u); if (back) hd += Math.PI; }
+      Q.setFromAxisAngle(UP, -hd);
+      M.compose(V.set(px, -0.3, pz), Q, SC.set(0.95, 0.2, 0.34)); hull.setMatrixAt(sn, M); hull.setColorAt(sn, Cc.set(L.roro ? '#f4f2ec' : '#9b2d24'));
+      OFF.set(L.roro ? -0.22 : 0.1, 0, 0).applyQuaternion(Q); M.compose(V.set(px + OFF.x, -0.12, pz + OFF.z), Q, SC.set(L.roro ? 0.4 : 0.55, L.roro ? 0.22 : 0.16, 0.26)); deck.setMatrixAt(sn, M); deck.setColorAt(sn, Cc.set(L.roro ? '#2e6db4' : ['#e8772e', '#2f6fd6', '#1f9d55'][(r + j) % 3]));
+      sn++; } });
+    hull.count = deck.count = sn; hull.instanceMatrix.needsUpdate = deck.instanceMatrix.needsUpdate = true; if (hull.instanceColor) hull.instanceColor.needsUpdate = true; if (deck.instanceColor) deck.instanceColor.needsUpdate = true;
     renderer.render(scene, cam);
     // overlays
     const W = cv.clientWidth, H = cv.clientHeight;
-    lbls.forEach((l, k) => { const c = HP.DCENTER[k]; P.set(c[0] + 0.5, 2.5, c[1] + 0.5).project(cam); l.style.left = (P.x * 0.5 + 0.5) * W + 'px'; l.style.top = (-P.y * 0.5 + 0.5) * H + 'px'; l.style.opacity = focus ? 0.35 : 1; });
+    gl.forEach((l, k) => { P.set(HP.GX(GL[k][1]), 1, HP.GZ(GL[k][2])).project(cam); l.style.left = (P.x * 0.5 + 0.5) * W + 'px'; l.style.top = (-P.y * 0.5 + 0.5) * H + 'px'; l.style.opacity = zoom > 1.6 ? 0 : focus ? 0.35 : 1; });
+    ll.forEach((l, k) => { const L = S.lgu[k], show = tourL >= 0 ? k === tourL && zoom > 1.8 : zoom > 1.8 || (zoom < 1.2 && L.r >= 4); if (!show) { l.style.display = 'none'; return; } P.set(L.x + 0.5, 1.6, L.z + 0.5).project(cam); const X = (P.x * 0.5 + 0.5) * W, Y = (-P.y * 0.5 + 0.5) * H; if (X < 0 || Y < 0 || X > W || Y > H) { l.style.display = 'none'; return; } l.style.display = 'block'; l.style.left = X + 'px'; l.style.top = Y + 'px';
+      const txt = k === tourL ? `${L.name} · Mayor ${L.mayor.first} ${L.mayor.fam}` : L.name; if (l.textContent !== txt) l.textContent = txt; l.classList.toggle('tour', k === tourL); });
     const pin = $('pin'); if (focus) { P.set(focus.x, 1.2, focus.z).project(cam); pin.style.display = 'block'; pin.style.left = (P.x * 0.5 + 0.5) * W + 'px'; pin.style.top = (-P.y * 0.5 + 0.5) * H + 'px'; } else pin.style.display = 'none';
     requestAnimationFrame(frame);
   }

@@ -3,12 +3,12 @@
    1 real minute = 1 game hour. */
 (function (root) {
 'use strict';
-const N = 40, DAY_MIN = 24, YEAR = 365, TERM = 6 * YEAR, CAMPAIGN = 90;
+const N = 128, DAY_MIN = 24, YEAR = 365, TERM = 6 * YEAR, CAMPAIGN = 90;
 const EPOCH = Date.UTC(2026, 9, 2, 0, 0, 0); // game day 0, hour 0
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const MLEN = [31,28,31,30,31,30,31,31,30,31,30,31];
-const DISTRICTS = ['Metro Manila','Luzon','Visayas','Mindanao','Bicol & Samar'];
-const DCENTER = [[18,5],[18,18],[18,32],[4,20],[33,20]];
+const DISTRICTS = ['Metro Manila','Luzon','Visayas','Mindanao','Bicol'];
+const DCENTER = [[59,44],[56,37],[80,78],[89,98],[76,53]]; // Manila, Central Luzon, Cebu, Bukidnon, Bicol
 const PARTIES = {
   KBA: { name: 'Kapit-Bisig Alliance', color: '#e8772e', bloc: 'trapo' },
   UNA: { name: 'Unang Kapuluan', color: '#2f6fd6', bloc: 'trapo' },
@@ -60,6 +60,12 @@ const SOURCES = {
   dynasty: { t: 'PIDS: dynasties dominate 2025 elections', u: 'https://pids.gov.ph/details/news/in-the-news/zero-in-dynasties-plague-2025-philippine-elections' },
   march: { t: 'Trillion Peso March anti-corruption rallies (2025–26)', u: 'https://www.philstar.com/headlines/2025/09/22/2474562/trillion-peso-march-punish-corrupt' },
   bigfish: { t: 'Pork scam postmortem: big fish mostly getting away', u: 'https://newsinfo.inquirer.net/2132088/pork-scam-postmortem-big-fish-mostly-getting-away' },
+  eo41: { t: 'Marcos halts "pass-through" fees on goods transport (EO 41, 2023)', u: 'https://philstar.com/headlines/2023/09/29/2299928/marcos-halts-pass-through-fees-goods-transport' },
+  asf: { t: 'Misamis Oriental bans pork from Luzon, Visayas amid ASF (2019)', u: 'https://www.rappler.com/business/240031-misamis-oriental-bans-pork-from-luzon-visayas' },
+  ferry: { t: 'MV Princess of the Stars sinks in Typhoon Frank (2008)', u: 'https://en.wikipedia.org/wiki/MV_Princess_of_the_Stars' },
+  cabotage: { t: 'PIDS: high domestic shipping cost blamed on lack of competition', u: 'https://pids.gov.ph/details/high-shipping-cost-blamed-on-lack-of-competition-pids' },
+  mandanas: { t: 'PIDS: LGUs to get windfall from the Mandanas-Garcia ruling', u: 'https://pids.gov.ph/details/lgus-to-get-windfall-thanks-to-mandanas-garcia-ruling' },
+  smuggle: { t: 'Gov\'t asked: why still no rice smugglers charged? (2023)', u: 'https://newsinfo.inquirer.net/1835155/govt-asked-why-still-no-rice-smugglers-charged' },
   fdi: { t: 'Foreign direct investments sink to 5-year low amid flood control scandal (2025)', u: 'https://mb.com.ph/2025/12/10/foreign-direct-investments-sink-to-over-5-year-low-in-september-amid-flood-control-corruption-scandal' }
 };
 
@@ -75,43 +81,136 @@ function cal(day) { const y = Math.floor(day / YEAR) + 1; let d = ((day % YEAR) 
 function fmt(day, hr) { const c = cal(day); return MONTHS[c.m] + ' ' + c.d + ', Year ' + c.y + (hr == null ? '' : ' · ' + String(hr).padStart(2, '0') + ':00'); }
 const idx = (x, z) => z * N + x;
 
-/* ---------- Map ---------- */
-function riverX(z) { return 30 + Math.round(1.6 * Math.sin(z * 0.33)); }
-function districtOf(x, z) { if (x <= 9) return 3; if (x >= 27) return 4; if (z <= 11) return 0; if (z >= 26) return 2; return 1; }
+/* ---------- Map: the Philippine archipelago (engine 10) ----------
+   Islands are hand-traced lon/lat polygons projected onto the grid (8 tiles per degree), so the map
+   uses only + - * / and comparisons: every browser builds the same tiles. Tile types:
+   0 countryside · 1 road · 2 river · 3 farmland · 4 plaza · 5 lot · 6 highland · 7 dike · 8 bridge · 9 sea or lake · 10 pier */
+const GX = lon => (lon - 116.9) * 8 + 25, GZ = lat => (19.8 - lat) * 8 + 3;
+const LON = x => (x - 25) / 8 + 116.9, LAT = z => 19.8 - (z - 3) / 8;
+const ISLES = {
+  luzon: [[120.57,18.55],[120.95,18.65],[121.5,18.62],[121.95,18.3],[122.25,18.52],[122.35,17.9],[122.2,17.25],[122.45,17.0],[122.25,16.4],[121.65,15.85],[121.45,15.35],[121.65,14.75],[121.6,14.45],[121.95,14.15],[122.35,13.95],[122.65,14.2],[123.0,14.1],[123.35,13.95],[123.9,13.85],[124.05,13.55],[123.8,13.15],[124.1,12.95],[124.15,12.55],[123.85,12.6],[123.65,12.95],[123.2,13.25],[122.75,13.45],[122.5,13.2],[122.3,13.55],[121.9,13.75],[121.6,13.88],[121.3,13.65],[121.05,13.7],[120.85,13.68],[120.62,13.85],[120.6,14.1],[120.75,14.38],[120.95,14.5],[120.98,14.65],[120.85,14.8],[120.6,14.82],[120.55,14.6],[120.5,14.42],[120.35,14.6],[120.25,14.85],[120.05,15.3],[119.8,15.85],[119.9,16.4],[120.2,16.1],[120.35,16.08],[120.4,16.5],[120.45,17.3],[120.38,17.6],[120.5,18.0],[120.55,18.2]],
+  mindoro: [[120.4,13.5],[121.0,13.55],[121.55,13.15],[121.45,12.6],[121.25,12.25],[120.85,12.25],[120.6,12.6],[120.35,13.2]],
+  palawan: [[119.55,11.4],[119.85,10.75],[119.2,10.05],[118.8,9.6],[118.1,8.9],[117.4,8.35],[117.15,8.45],[117.9,9.25],[118.5,9.95],[119.25,10.7],[119.3,11.3]],
+  masbate: [[123.15,12.45],[123.75,12.45],[124.05,12.15],[123.85,11.95],[123.45,12.05],[123.15,12.2]],
+  samar: [[124.25,12.6],[125.0,12.6],[125.5,12.25],[125.75,11.3],[125.6,11.0],[125.1,11.2],[124.9,11.5],[124.55,11.85],[124.3,12.2]],
+  leyte: [[124.35,11.6],[124.95,11.4],[125.05,10.4],[125.25,10.05],[125.0,9.95],[124.75,10.05],[124.75,10.45],[124.35,10.95],[124.3,11.35]],
+  panay: [[121.9,11.95],[122.65,11.65],[123.15,11.35],[122.7,10.7],[122.5,10.6],[122.1,10.4],[121.95,10.45],[121.85,11.3]],
+  negros: [[123.0,10.95],[123.55,10.75],[123.3,10.1],[123.25,9.6],[123.15,9.05],[122.85,9.35],[122.45,9.9],[122.4,10.45],[122.9,10.6]],
+  cebu: [[124.05,11.3],[124.1,10.6],[123.95,10.25],[123.7,9.65],[123.35,9.4],[123.55,10.2],[123.85,10.95]],
+  bohol: [[123.8,10.1],[124.55,10.15],[124.6,9.65],[124.1,9.55],[123.8,9.65]],
+  mindanao: [[123.42,8.66],[123.8,8.55],[123.85,8.15],[124.23,8.23],[124.65,8.5],[125.0,9.0],[125.5,9.0],[125.5,9.8],[126.1,9.25],[126.4,8.5],[126.6,7.3],[126.2,6.3],[125.95,7.0],[125.7,7.35],[125.6,6.9],[125.45,6.0],[125.4,5.6],[125.1,6.05],[124.5,6.0],[124.2,6.5],[124.2,7.2],[123.95,7.6],[123.45,7.8],[122.95,7.45],[122.4,7.4],[122.05,6.9],[121.95,7.15],[122.15,7.8],[122.85,8.15]]
+};
+const GROUPS = ['Luzon', 'Visayas', 'Mindanao'];
+const DGROUP = [0, 0, 1, 2, 0]; // district → island group (Metro Manila, Luzon, Visayas, Mindanao, Bicol)
+const LAKES = [[121.27, 14.36, 0.15, 0.1], [121.0, 14.03, 0.07, 0.06]]; // Laguna de Bay, Taal Lake (lon, lat, radii)
+const PLAINS = [[120.45, 14.85, 121.25, 15.75], [121.45, 16.4, 121.95, 18.25], [124.3, 6.5, 125.0, 7.4], [125.4, 7.8, 125.85, 9.0], [122.3, 10.55, 122.9, 11.3], [122.8, 9.9, 123.1, 10.9], [124.8, 7.6, 125.4, 8.4], [120.9, 13.8, 121.5, 14.15]];
+// [name, province, lon, lat, urban radius, has port]
+const LGUS = [
+  ['Manila', 'Metro Manila', 120.98, 14.6, 7, 1], ['Quezon City', 'Metro Manila', 121.06, 14.69, 3, 0], ['Malolos', 'Bulacan', 120.81, 14.86, 3, 0], ['Antipolo', 'Rizal', 121.2, 14.6, 2, 0],
+  ['Dasmariñas', 'Cavite', 120.94, 14.3, 3, 0], ['Calamba', 'Laguna', 121.17, 14.2, 2, 0], ['San Fernando', 'Pampanga', 120.69, 15.05, 3, 0],
+  ['Batangas City', 'Batangas', 121.06, 13.77, 2, 1], ['Lipa', 'Batangas', 121.22, 13.93, 2, 0], ['Lucena', 'Quezon', 121.62, 13.93, 2, 1], ['Cabanatuan', 'Nueva Ecija', 120.97, 15.49, 3, 0],
+  ['Dagupan', 'Pangasinan', 120.34, 16.05, 3, 1], ['Baguio', 'Benguet', 120.6, 16.41, 2, 0], ['Vigan', 'Ilocos Sur', 120.42, 17.57, 2, 1], ['Laoag', 'Ilocos Norte', 120.6, 18.18, 2, 0],
+  ['Tuguegarao', 'Cagayan', 121.73, 17.61, 2, 0], ['Santiago', 'Isabela', 121.55, 16.69, 2, 0], ['Calapan', 'Oriental Mindoro', 121.18, 13.38, 2, 1], ['Puerto Princesa', 'Palawan', 118.74, 9.78, 2, 1],
+  ['Naga', 'Camarines Sur', 123.19, 13.62, 3, 0], ['Legazpi', 'Albay', 123.74, 13.15, 3, 1], ['Daet', 'Camarines Norte', 122.95, 14.08, 2, 0], ['Sorsogon City', 'Sorsogon', 123.98, 12.85, 2, 1], ['Masbate City', 'Masbate', 123.6, 12.33, 2, 1],
+  ['Iloilo City', 'Iloilo', 122.56, 10.74, 3, 1], ['Roxas', 'Capiz', 122.75, 11.55, 2, 1], ['Bacolod', 'Negros Occidental', 122.97, 10.66, 3, 1], ['Dumaguete', 'Negros Oriental', 123.28, 9.34, 2, 1],
+  ['Cebu City', 'Cebu', 123.88, 10.33, 4, 1], ['Tagbilaran', 'Bohol', 123.9, 9.68, 2, 1], ['Tacloban', 'Leyte', 124.97, 11.22, 3, 1], ['Ormoc', 'Leyte', 124.62, 11.0, 2, 1], ['Catbalogan', 'Samar', 124.9, 11.78, 2, 1],
+  ['Cagayan de Oro', 'Misamis Oriental', 124.65, 8.45, 3, 1], ['Iligan', 'Lanao del Norte', 124.25, 8.2, 2, 1], ['Marawi', 'Lanao del Sur', 124.3, 7.98, 2, 0], ['Butuan', 'Agusan del Norte', 125.53, 8.93, 2, 1],
+  ['Surigao City', 'Surigao del Norte', 125.48, 9.72, 2, 1], ['Malaybalay', 'Bukidnon', 125.12, 8.15, 2, 0], ['Davao City', 'Davao del Sur', 125.58, 7.1, 4, 1], ['General Santos', 'South Cotabato', 125.15, 6.15, 3, 1],
+  ['Cotabato City', 'Maguindanao', 124.27, 7.22, 2, 1], ['Pagadian', 'Zamboanga del Sur', 123.45, 7.85, 2, 1], ['Dipolog', 'Zamboanga del Norte', 123.36, 8.55, 2, 1], ['Zamboanga City', 'Zamboanga', 122.1, 6.98, 3, 1]];
+const HIGHWAYS = [['Laoag', 'Vigan', 'Dagupan', 'San Fernando', 'Malolos', 'Manila'], ['Tuguegarao', 'Santiago', 'Cabanatuan', 'San Fernando'], ['Baguio', 'Dagupan'], ['Manila', 'Quezon City', 'Antipolo'], ['Manila', 'Dasmariñas', 'Lipa', 'Batangas City'], ['Quezon City', 'Calamba', 'Lipa'], ['Calamba', 'Lucena', 'Daet', 'Naga', 'Legazpi', 'Sorsogon City'],
+  ['Catbalogan', 'Tacloban', 'Ormoc'], ['Roxas', 'Iloilo City'], ['Bacolod', 'Dumaguete'], ['Dipolog', 'Pagadian', 'Zamboanga City'], ['Surigao City', 'Butuan', 'Cagayan de Oro', 'Iligan', 'Marawi', 'Cotabato City', 'General Santos', 'Davao City', 'Malaybalay', 'Cagayan de Oro'], ['Iligan', 'Pagadian']];
+const RIVER = [[123.42, 13.33], [123.3, 13.48], [123.19, 13.6], [123.08, 13.72], [123.0, 13.84]]; // Bicol River, Naga to San Miguel Bay
+const TAAL = [Math.floor(GX(121.0)), Math.floor(GZ(14.03))];
+// Shipping routes between ports: [from, to, sea waypoints (lon, lat), kind]
+const ROUTES = [
+  ['Manila', 'Cebu City', [[120.55, 14.5], [120.45, 13.95], [120.9, 13.62], [121.7, 13.2], [122.5, 12.75], [123.05, 11.75], [123.7, 11.15], [124.1, 10.4]], 'cargo'],
+  ['Batangas City', 'Calapan', [[121.08, 13.6]], 'roro'],
+  ['Sorsogon City', 'Catbalogan', [[124.15, 12.7], [124.25, 12.62], [124.6, 12.1]], 'roro'],
+  ['Manila', 'Iloilo City', [[120.55, 14.5], [120.45, 13.95], [120.9, 13.62], [121.7, 12.9], [122.3, 12.0], [122.95, 11.3], [122.75, 10.75]], 'cargo'],
+  ['Iloilo City', 'Bacolod', [[122.75, 10.68]], 'roro'],
+  ['Cebu City', 'Tagbilaran', [[123.95, 10.0]], 'roro'],
+  ['Cebu City', 'Ormoc', [[124.15, 10.6], [124.45, 10.9]], 'roro'],
+  ['Cebu City', 'Cagayan de Oro', [[124.0, 10.0], [124.4, 9.3], [124.6, 8.7]], 'cargo'],
+  ['Dumaguete', 'Dipolog', [[123.3, 9.0]], 'roro'],
+  ['Tacloban', 'Surigao City', [[125.1, 10.9], [125.35, 10.0]], 'roro'],
+  ['Manila', 'Davao City', [[120.55, 14.5], [120.45, 13.95], [120.9, 13.62], [121.7, 13.2], [122.5, 12.75], [123.4, 11.5], [124.25, 10.3], [125.4, 9.5], [126.3, 9.9], [126.85, 8.5], [126.85, 6.6], [126.2, 6.1], [125.75, 6.75]], 'cargo'],
+  ['Manila', 'Puerto Princesa', [[120.55, 14.5], [120.2, 13.8], [119.9, 12.5], [119.9, 10.8], [119.0, 9.9]], 'cargo'],
+  ['Zamboanga City', 'Cebu City', [[122.3, 7.2], [122.8, 8.3], [123.3, 8.95], [123.6, 9.55]], 'cargo'],
+  ['General Santos', 'Manila', [[125.15, 5.9], [126.2, 6.1], [126.85, 6.6], [126.85, 8.5], [126.3, 9.9], [125.4, 9.5], [124.25, 10.3], [123.4, 11.5], [122.5, 12.75], [121.7, 13.2], [120.9, 13.62], [120.45, 13.95], [120.55, 14.5]], 'cargo']];
+function inPoly(px, pz, poly) { let ins = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const xi = GX(poly[i][0]), zi = GZ(poly[i][1]), xj = GX(poly[j][0]), zj = GZ(poly[j][1]); if ((zi > pz) !== (zj > pz) && px < (xj - xi) * (pz - zi) / (zj - zi) + xi) ins = !ins; } return ins; }
+function landDistrict(isle, lon, lat) {
+  if (isle === 'luzon') return lon >= 120.4 && lon <= 121.75 && lat >= 14.12 && lat <= 15.3 ? 0 : // "Metro Manila" here is the Mega Manila belt: NCR, Bulacan, Pampanga, Rizal, Cavite, Laguna
+    lon >= 122.55 && lat < 14.35 ? 4 : 1;
+  if (isle === 'masbate') return 4; if (isle === 'mindoro' || isle === 'palawan') return 1; if (isle === 'mindanao') return 3; return 2;
+}
+function bfs(seeds, pass) { // multi-source breadth-first distance on the grid
+  const dist = new Array(N * N).fill(-1), src = new Array(N * N).fill(-1), q = [];
+  for (const [i, s] of seeds) { dist[i] = 0; src[i] = s; q.push(i); }
+  for (let h = 0; h < q.length; h++) { const i = q[h], x = i % N, z = (i - x) / N;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue; const j = nz * N + nx; if (dist[j] >= 0 || !pass(j)) continue; dist[j] = dist[i] + 1; src[j] = src[i]; q.push(j); } }
+  return { dist, src };
+}
+function walk(x0, z0, x1, z1, f) { let x = x0, z = z0; f(x, z); while (x !== x1 || z !== z1) { const dx = x1 - x, dz = z1 - z; if (Math.abs(dx) * 1.0001 >= Math.abs(dz)) x += Math.sign(dx); else z += Math.sign(dz); f(x, z); } }
 function buildMap(S) {
-  const T = new Array(N * N).fill(0), E = new Array(N * N).fill(0), D = new Array(N * N);
+  const T = new Array(N * N).fill(9), E = new Array(N * N).fill(0), D = new Array(N * N).fill(-1), I = new Array(N * N).fill('');
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-    const i = idx(x, z), d = districtOf(x, z); D[i] = d;
-    if (d === 0) E[i] = 1 + (z < 6 ? 1 : 0) + ((x * 7 + z * 3) % 5 === 0 ? 1 : 0);
-    if (d === 3) T[i] = 3;
-    const rx = riverX(z);
-    if (x >= rx - 1 && x <= rx + 1) T[i] = 2;
-    else if (x === 10 || x === 18 || x === 26 || z === 12 || z === 26) T[i] = 1;
-    else if (x >= 16 && x <= 20 && z >= 16 && z <= 20) T[i] = 4;
-    else if (d !== 3) T[i] = 5;
-    if ((z === 12 || z === 26) && T[i] === 2) T[i] = 8; // bridge
-    if (d === 3 && (x === 4) && T[i] === 3) T[i] = 1;
+    const i = idx(x, z), px = x + 0.5, pz = z + 0.5, lon = LON(px), lat = LAT(pz);
+    for (const k in ISLES) if (inPoly(px, pz, ISLES[k])) { I[i] = k; break; }
+    if (!I[i]) continue;
+    D[i] = landDistrict(I[i], lon, lat); T[i] = 0;
+    for (const [lo, la, rx, rz] of LAKES) { const u = (lon - lo) / rx, v = (lat - la) / rz; if (u * u + v * v < 1) T[i] = 9; }
+  }
+  // highlands: distance from the coast; plains stay low and become farmland
+  const cd = bfs([...Array(N * N).keys()].filter(i => T[i] === 9).map(i => [i, 0]), j => T[j] !== 9).dist;
+  for (let i = 0; i < N * N; i++) if (T[i] === 0) {
+    const lon = LON(i % N + 0.5), lat = LAT(Math.floor(i / N) + 0.5);
+    const plain = PLAINS.some(([a, b, c, d]) => lon >= a && lon <= c && lat >= b && lat <= d);
+    if (plain) T[i] = 3; else if (cd[i] >= 4) { T[i] = 6; E[i] = Math.min(3, cd[i] - 3); }
   }
   S.T = T; S.E = E; S.D = D; S.b = {};
-  // dikes: segments along both banks in Bicol
-  S.dikes = [];
-  for (let side of [-2, 2]) for (let s = 0; s < 5; s++) {
-    const tiles = []; for (let z = s * 8; z < s * 8 + 8; z++) { const x = riverX(z) + side; if (T[idx(x, z)] !== 1 && T[idx(x, z)] !== 8) tiles.push(idx(x, z)); }
-    S.dikes.push({ id: S.dikes.length, tiles, q: 0.35 + R(S) * 0.3, ghost: false, sch: null, z0: s * 8 });
+  // towns and cities: a street grid, lots, and a ring of farmland
+  S.lgu = [];
+  const nearLand = (x, z) => { let best = -1, bd = 1e9; for (let i = 0; i < N * N; i++) if (I[i] && T[i] !== 9) { const dx = i % N - x, dz = Math.floor(i / N) - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = i; } } return best; };
+  LGUS.forEach(([name, prov, lon, lat, r, port], k) => {
+    let cx = Math.floor(GX(lon)), cz = Math.floor(GZ(lat)); if (T[idx(cx, cz)] === 9) { const j = nearLand(cx, cz); cx = j % N; cz = Math.floor(j / N); }
+    for (let z = cz - r - 2; z <= cz + r + 2; z++) for (let x = cx - r - 2; x <= cx + r + 2; x++) {
+      if (x < 0 || z < 0 || x >= N || z >= N) continue; const i = idx(x, z); if (T[i] === 9) continue;
+      const ring = Math.max(Math.abs(x - cx), Math.abs(z - cz));
+      if (ring <= r) { const sp = r >= 4 ? 5 : 4; T[i] = (x - cx) % sp === 0 || (z - cz) % sp === 0 ? 1 : 5; if (name !== 'Baguio') E[i] = 0; }
+      else if (T[i] === 0 || (T[i] === 6 && E[i] <= 1)) { T[i] = 3; E[i] = 0; }
+    }
+    S.lgu.push({ id: k, name, prov, d: D[idx(cx, cz)], x: cx, z: cz, r, port: !!port, pier: -1, hall: -1 });
+  });
+  const byName = n => S.lgu.find(l => l.name === n);
+  // Bicol River and its dikes
+  const rv = []; for (let k = 0; k < RIVER.length - 1; k++) walk(Math.floor(GX(RIVER[k][0])), Math.floor(GZ(RIVER[k][1])), Math.floor(GX(RIVER[k + 1][0])), Math.floor(GZ(RIVER[k + 1][1])), (x, z) => { const i = idx(x, z); if (T[i] !== 9 && !rv.includes(i)) { rv.push(i); T[i] = 2; } });
+  const dk = []; for (const i of rv) for (const o of [1, -1, N, -N]) { const j = i + o; if (T[j] !== 2 && T[j] !== 9 && !dk.includes(j)) dk.push(j); }
+  S.dikes = []; const seg = Math.ceil(dk.length / 8);
+  for (let s = 0; s < 8 && s * seg < dk.length; s++) { if (!dk.slice(s * seg, s * seg + seg).length) continue; const tiles = dk.slice(s * seg, s * seg + seg); S.dikes.push({ id: S.dikes.length, tiles, q: 0.35 + R(S) * 0.3, ghost: false, sch: null, z0: Math.floor(tiles[0] / N) }); }
+  for (const d of S.dikes) for (const t of d.tiles) T[t] = 7;
+  // highways link the towns of each island; bridges where they cross the river
+  for (const chain of HIGHWAYS) for (let k = 0; k < chain.length - 1; k++) { const a = byName(chain[k]), b = byName(chain[k + 1]);
+    walk(a.x, a.z, b.x, b.z, (x, z) => { const i = idx(x, z); if (T[i] === 2) T[i] = 8; else if (T[i] === 0 || T[i] === 3 || T[i] === 6 || T[i] === 7) { if (T[i] === 7) for (const d of S.dikes) d.tiles = d.tiles.filter(t => t !== i); T[i] = 1; E[i] = Math.min(E[i], 1); } }); }
+  // piers: the sea tile nearest each port town
+  for (const l of S.lgu) if (l.port) { let best = -1, bd = 1e9; for (let z = l.z - 6; z <= l.z + 6; z++) for (let x = l.x - 6; x <= l.x + 6; x++) { if (x < 1 || z < 1 || x >= N - 1 || z >= N - 1) continue; const i = idx(x, z); if (T[i] !== 9 || D[i] >= 0 && I[i]) continue; if (![1, -1, N, -N].some(o => T[i + o] !== 9 && T[i + o] !== 10)) continue; const d = (x - l.x) * (x - l.x) + (z - l.z) * (z - l.z); if (d < bd) { bd = d; best = i; } } if (best >= 0) { T[best] = 10; l.pier = best; } }
+  // sea and lake tiles belong to the nearest district (for news locations)
+  const near = bfs([...Array(N * N).keys()].filter(i => D[i] >= 0).map(i => [i, D[i]]), () => true).src;
+  for (let i = 0; i < N * N; i++) if (D[i] < 0) D[i] = near[i];
+  // national landmarks: Malacañang, the courts and EDSA in Metro Manila; Carbon Market in Cebu City
+  const place = (k, x, z, w, d, extra) => { const i = idx(x, z); for (let a = 0; a < w; a++) for (let c = 0; c < d; c++) { const j = idx(x + a, z + c); T[j] = 5; E[j] = 0; } S.b[i] = Object.assign({ k, w, d, st: 'ok' }, extra || {}); for (let a = 0; a < w; a++) for (let c = 0; c < d; c++) if (a || c) S.b[idx(x + a, z + c)] = { k: 'part', of: i }; return i; };
+  const fits = (x, z, w, d, dist) => { for (let a = -1; a <= w; a++) for (let c = -1; c <= d; c++) { const j = idx(x + a, z + c), inner = a >= 0 && c >= 0 && a < w && c < d; if (S.b[j] || (inner && (T[j] === 9 || T[j] === 10 || T[j] === 2 || T[j] === 7 || T[j] === 4 || D[j] !== dist))) return false; } return true; };
+  const spot = (l, w, d) => { for (let rad = 0; rad < 16; rad++) for (let dz = -rad; dz <= rad; dz++) for (let dx = -rad; dx <= rad; dx++) { if (Math.max(Math.abs(dx), Math.abs(dz)) !== rad) continue; const x = l.x + dx, z = l.z + dz; if (fits(x, z, w, d, l.d)) return [x, z]; } return [l.x, l.z]; };
+  const mnl = byName('Manila'), qc = byName('Quezon City'), cebu = byName('Cebu City');
+  const P4 = spot(mnl, 3, 3); for (let a = 0; a < 3; a++) for (let c = 0; c < 3; c++) { T[idx(P4[0] + a, P4[1] + c)] = 4; E[idx(P4[0] + a, P4[1] + c)] = 0; }
+  const at = (l, k, w, d) => { const [x, z] = spot(l, w, d); return place(k, x, z, w, d); };
+  S.civic = { plaza: idx(P4[0] + 1, P4[1] + 1), hall: at(mnl, 'hall', 3, 2), church: at(mnl, 'church', 2, 3), school: at(mnl, 'school', 2, 2), clinic: at(mnl, 'clinic', 2, 2), court: at(qc, 'court', 2, 2), market: at(cebu, 'market', 3, 2) };
+  { const p = mnl.pier, cand = [1, -1, N, -N].map(o => p + o).filter(j => T[j] !== 9 && T[j] !== 10 && !S.b[j]); const j = cand.length ? cand[0] : at(mnl, 'port', 1, 1); if (cand.length) { T[j] = 5; S.b[j] = { k: 'port', w: 1, d: 1, st: 'ok' }; } S.civic.port = j; }
+  for (const l of S.lgu) { const [x, z] = spot(l, 1, 1); l.hall = place('mhall', x, z, 1, 1, { lgu: l.id }); }
+  // homes: densest in the cities, thinner in the provinces
+  for (let i = 0; i < N * N; i++) {
+    if (T[i] !== 5 || S.b[i]) continue; const d = D[i], dens = [0.45, 0.62, 0.66, 0.6, 0.8][d];
+    if (ch(S, dens)) S.b[i] = { k: 'house', v: d === 0 ? 2 : d === 4 || d === 3 ? (ch(S, 0.7) ? 0 : 1) : (ch(S, 0.5) ? 1 : 0), w: 1, d: 1, st: 'ok', c: ri(S, 0, 5) };
   }
-  for (const dk of S.dikes) for (const t of dk.tiles) { S.T[t] = 7; }
-  const place = (k, x, z, w, d, extra) => { const i = idx(x, z); S.b[i] = Object.assign({ k, w, d, st: 'ok' }, extra || {}); for (let a = 0; a < w; a++) for (let c = 0; c < d; c++) if (a || c) S.b[idx(x + a, z + c)] = { k: 'part', of: i }; return i; };
-  S.civic = {
-    hall: place('hall', 17, 13, 3, 2), church: place('church', 21, 16, 2, 3), school: place('school', 12, 14, 2, 2),
-    clinic: place('clinic', 22, 22, 2, 2), market: place('market', 15, 28, 3, 2), court: place('court', 33, 14, 2, 2),
-    port: place('port', 27, 37, 1, 1), plaza: idx(18, 18)
-  };
-  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-    const i = idx(x, z); if (S.T[i] !== 5 || S.b[i]) continue;
-    const d = D[i], dens = [0.38, 0.6, 0.72, 0, 0.86][d];
-    if (ch(S, dens)) S.b[i] = { k: 'house', v: d === 0 ? 2 : d === 4 ? 0 : (ch(S, 0.5) ? 1 : 0), w: 1, d: 1, st: 'ok', c: ri(S, 0, 5) };
-  }
-  for (let z = 1; z < N; z += 5) { const i = idx(ri(S, 1, 8), z); if (S.T[i] === 3) { S.T[i] = 5; S.b[i] = { k: 'house', v: 0, w: 1, d: 1, st: 'ok', c: ri(S, 0, 5) }; } }
   S.mapVer = 1;
 }
 function emptyLot(S, d, pred) {
@@ -147,7 +246,7 @@ const bloc = p => p.reform || (p.party === 'IND' && p.greed < 0.4) ? 'reform' : 
 function mkCitizens(S) {
   S.cit = [];
   for (let k = 0; k < 360; k++) {
-    const d = pick(S, [0, 1, 1, 2, 2, 2, 3, 3, 4, 4, 4, 4]);
+    const d = pick(S, [0, 0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4]);
     const cls = d === 0 ? 2 : d === 4 || d === 3 ? 0 : (ch(S, 0.5) ? 1 : 0);
     S.cit.push({ id: S.nid++, first: pick(S, FIRST), fam: pick(S, SUR), age: ri(S, 0, 78), gen: 0, pname: null, grudge: null, job: k < 6 ? 'press' : null, d, cls, anger: 0.15 + R(S) * 0.15, trust: 0.45 + R(S) * 0.2, mem: 0,
       aware: cl([0.25, 0.5, 0.75][cls] + (R(S) - 0.5) * 0.4), buy: cl([0.7, 0.35, 0.1][cls] + (R(S) - 0.5) * 0.3),
@@ -273,7 +372,7 @@ function startScheme(S, p) {
       break; }
     case 'pork_ngo': {
       const ngo = pick(S, NGOS); sc.amt = 8 + R(S) * 30; sc.take = sc.amt * 0.7; sc.extra.ngo = ngo; sc.sloppy = 1.3; sc.loc = hall;
-      news(S, 'BUDGET', 1, `${ptitle(p)} channels ${peso(sc.amt)} discretionary fund to "${ngo}"`, `The release was made under the senator's development assistance allocation for "livelihood kits and seedlings" for farmers in Mindanao. The foundation's listed office is a residential address.`, { loc: locOf(idx(5, 20)) });
+      news(S, 'BUDGET', 1, `${ptitle(p)} channels ${peso(sc.amt)} discretionary fund to "${ngo}"`, `The release was made under the senator's development assistance allocation for "livelihood kits and seedlings" for farmers in Mindanao. The foundation's listed office is a residential address.`, { loc: locOf(S.lgu.find(l => l.name === 'Cagayan de Oro').hall) });
       break; }
     case 'confi': {
       sc.amt = 10 + R(S) * 25; sc.take = sc.amt * 0.75; sc.sloppy = 2.2; sc.loc = hall; sc.extra.days = ri(S, 9, 14);
@@ -299,7 +398,7 @@ function startScheme(S, p) {
       news(S, 'TOWN', 1, `Ferry checkpoint at Cebu pier reports record "smooth arrivals"`, `Passenger processing time at the river ferry checkpoint has dropped to under a minute for certain foreign arrivals, the port office said. Locals still wait in line for an hour.`, { loc: sc.loc });
       break; }
     case 'jueteng': {
-      S.flags.jueteng = 1; sc.amt = 15 + R(S) * 25; sc.take = sc.amt; sc.sloppy = 0.9; sc.loc = locOf(idx(14, 31)); sc.extra.ongoing = true;
+      S.flags.jueteng = 1; sc.amt = 15 + R(S) * 25; sc.take = sc.amt; sc.sloppy = 0.9; sc.loc = locOf(S.lgu.find(l => l.name === 'Cebu City').hall); sc.extra.ongoing = true;
       news(S, 'TOWN', 1, `Illegal numbers game "Swerte ng Bayan" draws openly in the Visayas`, `Bet collectors walk the market with tally sheets twice a day. Police say they have "no reports." A collector told the Herald a share goes "upstairs, every Friday."`, { loc: sc.loc });
       break; }
     case 'cartel': {
@@ -308,7 +407,7 @@ function startScheme(S, p) {
       news(S, 'MARKET', 2, `Rice and sugar prices jump 30% after import allocation goes to three traders`, `An undated memo from the country's agriculture department gave exclusive import allocations to ${sc.extra.traders.join(', ')}. Market vendors report panic buying.`, { loc: sc.loc });
       break; }
     case 'fertilizer': {
-      sc.amt = 10 + R(S) * 20; sc.take = sc.amt * 0.9; sc.sloppy = 1; sc.loc = locOf(idx(5, 20)); sc.extra.campaign = true; p.wealth += sc.amt * 0.5;
+      sc.amt = 10 + R(S) * 20; sc.take = sc.amt * 0.9; sc.sloppy = 1; sc.loc = locOf(S.lgu.find(l => l.name === 'Cagayan de Oro').hall); sc.extra.campaign = true; p.wealth += sc.amt * 0.5;
       news(S, 'FARMS', 1, `${peso(sc.amt)} farm input fund released months before election`, `The fertilizer and seedling fund was released in one tranche to barangay "coordinators." Farmers in Mindanao say they received campaign shirts instead.`, { loc: sc.loc });
       break; }
     case 'parking': {
@@ -537,7 +636,7 @@ function stepUnrest(S) {
   if (lvl > S.protest.lvl) {
     const sqLoc = locOf(S.civic.plaza), crowd = Math.round(share * S.cit.length * PPL * 0.012);
     if (lvl === 1) news(S, 'PROTEST', 3, `Rally at EDSA: ${crowd.toLocaleString('en-US')} demand accountability`, `Students, teachers and flood-hit families from Bicol marched to Malacañang with placards reading "Ibalik ang pera" — return the money.`, { loc: sqLoc, src: 'march' });
-    if (lvl === 2) news(S, 'PROTEST', 4, `"Trilyong Piso March": ${crowd.toLocaleString('en-US')} flood EDSA`, `The largest protest in the country's history stretched from EDSA to Carbon Market bridge. Church bells rang at noon. Organizers demand jail for "the big fish."`, { loc: sqLoc, src: 'march' });
+    if (lvl === 2) news(S, 'PROTEST', 4, `"Trilyong Piso March": ${crowd.toLocaleString('en-US')} flood EDSA`, `The largest protest in the country's history stretched from EDSA to Quiapo bridge. Church bells rang at noon. Organizers demand jail for "the big fish."`, { loc: sqLoc, src: 'march' });
     if (lvl === 3) news(S, 'PROTEST', 5, `PEOPLE POWER: crowds occupy EDSA for a third day`, `An estimated ${crowd.toLocaleString('en-US')} people refuse to leave EDSA. Shops have closed. Rumors swirl that the country police will not follow orders.`, { loc: sqLoc, src: 'march' });
     if (lvl >= 1) govResponse(S, lvl);
   }
@@ -651,7 +750,7 @@ function newYear(S, y) {
   for (const p of S.pols) if (p.status !== 'dead') { p.age++; polYear(S, p); }
   S.leakYear = 0;
   for (let i = 0; i < N * N; i++) { const b = S.b[i]; if (b && b.k === 'house' && b.st === 'ruin' && ch(S, 0.5)) b.st = 'ok'; }
-  evolveOfficials(S); legislate(S); fiscYear(S); loanDecide(S);
+  evolveOfficials(S); legislate(S); fiscYear(S); loanDecide(S); lguYear(S, y);
   for (const dk of S.dikes) dk.q = cl(dk.q - 0.04);
   if (S.services > 0.5 && S.dikes.some(d => d.q < 0.3) && councilControl(S) === 'reform') { const dk = S.dikes.reduce((a, b) => a.q < b.q ? a : b); dk.q = 0.85; dk.ghost = false; dk.sign = false; news(S, 'TOWN', 2, `Rebuilt Bicol flood wall passes independent inspection`, `Engineers from the provincial university certified the segment. Residents painted the wall in murals.`, { loc: locOf(dk.tiles[2]) }); S.mapVer++; }
   S.mapVer++;
@@ -660,7 +759,7 @@ function mansions(S) {
   for (const p of S.pols) {
     if (p.status === 'child') continue; if (p.status === 'jail' || p.status === 'exile' || p.status === 'dead') { if (p.mansion >= 0 && S.b[p.mansion]) S.b[p.mansion].st = p.status === 'jail' ? 'seized' : 'empty'; continue; }
     const lvl = p.wealth > 160 ? 4 : p.wealth > 90 ? 3 : p.wealth > 45 ? 2 : p.wealth > 22 ? 1 : 0;
-    if (lvl && p.mansion < 0) { const lot = emptyLot(S, 0) >= 0 ? emptyLot(S, 0) : -1; if (lot >= 0) { p.mansion = lot; S.b[lot] = { k: 'mansion', own: p.id, lvl, w: 1, d: 1, st: 'ok' }; S.mapVer++; } }
+    if (lvl && p.mansion < 0) { const lot = emptyLot(S, 0) >= 0 ? emptyLot(S, 0) : emptyLot(S, 1); if (lot >= 0) { p.mansion = lot; S.b[lot] = { k: 'mansion', own: p.id, lvl, w: 1, d: 1, st: 'ok' }; S.mapVer++; } }
     else if (p.mansion >= 0 && S.b[p.mansion] && S.b[p.mansion].lvl !== lvl && lvl) { S.b[p.mansion].lvl = lvl; S.mapVer++; if (lvl >= 3 && S.lifestyle && ch(S, 0.5)) { const hid = S.schemes.filter(s => !s.found && s.who.includes(p.id)); if (hid.length) expose(S, hid[0], 'lifestyle'); } }
   }
 }
@@ -678,7 +777,7 @@ function newborn(S, par) {
   const c = { id: S.nid++, first: pick(S, FIRST), fam: par.fam, age: 0, gen: par.gen + 1, parent: par.id, pname: par.first + ' ' + par.fam, d: par.d,
     cls: ch(S, 0.8) ? par.cls : cl(par.cls + (S.services > 0.6 ? 1 : -1), 0, 2), anger: par.anger * 0.5, trust: par.trust, mem: par.mem * 0.6,
     aware: cl(par.aware * 0.5 + S.ec.edu * 0.4 + R(S) * 0.15), buy: cl(par.buy * 0.7 + R(S) * 0.2), th: cl(0.45 + R(S) * 0.5),
-    act: par.act && ch(S, 0.5), loyal: par.loyal && ch(S, 0.7) ? par.loyal : null, grudge: par.grudge, bought: null, home: -1, job: null, eff: cl(par.eff * 0.7 + 0.15), help: cl((par.help || 0.3) * 0.7 + 0.1), faith: par.faith != null ? par.faith : -1 };
+    act: par.act && ch(S, 0.5), loyal: par.loyal && ch(S, 0.7) ? par.loyal : null, grudge: par.grudge, bought: null, home: -1, job: null, eff: cl(par.eff * 0.7 + 0.15), help: cl((par.help || 0.3) * 0.7 + 0.1), faith: par.faith != null ? par.faith : -1, lg: par.lg };
   S.cit.push(c); S.births++; return c;
 }
 /* ---------- Faith: churches, sects, cults and the friction between them ----------
@@ -967,7 +1066,7 @@ function crisisStep(S) {
   }
   if (S.drought > 0) { S.drought--; if (S.day % 30 === 0) S.ec.hunger = cl(S.ec.hunger + 0.01); }
   if (S.ash > 0) S.ash--;
-  for (let i = 0; i < N * N; i++) { const b = S.b[i]; if (b && b.k === 'pantry' && S.day > b.until) { delete S.b[i]; S.mapVer++; } }
+  for (const i in S.b) { const b = S.b[i]; if (b.k === 'pantry' && S.day > b.until) { delete S.b[i]; S.mapVer++; } }
 }
 
 Object.assign(EXPOSE, DSCHEME); Object.assign(SCHEME_NAME, DSCHEME_NAME);
@@ -982,11 +1081,11 @@ const LENDERS = [
   { id: 'bond', n: 'Retail Treasury Bonds', rate: [0.065, 0.09], term: 7, grace: 0, coll: false, pad: 1, note: 'peso bonds sold to banks and wealthy families' }];
 const PROJ = [
   { k: 'irrigation', n: 'Mindanao irrigation program', d: 3, cost: [225, 450], yrs: 2, coll: 'irrigation fees', eff: (S, q) => { S.ec.farm = Math.min(85, S.ec.farm + 7 * q); } },
-  { k: 'bridge', n: 'Luzon–Samar bridge program', d: 4, cost: [300, 625], yrs: 3, coll: 'bridge tolls', eff: (S, q) => { S.ec.smes += 5 * q; S.ec.conf = cl(S.ec.conf + 0.03 * q); } },
+  { k: 'bridge', n: 'Luzon–Samar bridge program', d: 4, cost: [300, 625], yrs: 3, coll: 'bridge tolls', eff: (S, q) => { S.ec.smes += 5 * q; S.ec.conf = cl(S.ec.conf + 0.03 * q); if (S.trade) S.trade.bridge = Math.max(S.trade.bridge, q); } },
   { k: 'road', n: 'farm-to-market road program', d: 2, cost: [150, 350], yrs: 1, coll: 'market stall rents', eff: (S, q) => { S.ec.farm = Math.min(85, S.ec.farm + 3 * q); S.ec.smes += 3 * q; } },
   { k: 'drain', n: 'Bicol flood-control program', d: 4, cost: [250, 550], yrs: 2, coll: 'water utility revenue', eff: (S, q) => { S.drainQ = Math.max(S.drainQ || 0, q); } },
   { k: 'hospital', n: 'regional specialty hospitals program', d: 1, cost: [375, 750], yrs: 3, coll: 'hospital income', eff: (S, q) => { for (let i = 0; i < 5; i++) S.ec.health[i] = cl(S.ec.health[i] + 0.07 * q * (i >= 3 ? 1.5 : 1)); } },
-  { k: 'port', n: 'Visayas ports modernization program', d: 4, cost: [350, 700], yrs: 3, coll: 'port fees', eff: (S, q) => { S.ec.smes += 6 * q; S.ec.conf = cl(S.ec.conf + 0.04 * q); } }];
+  { k: 'port', n: 'Visayas ports modernization program', d: 2, cost: [350, 700], yrs: 3, coll: 'port fees', eff: (S, q) => { S.ec.smes += 6 * q; S.ec.conf = cl(S.ec.conf + 0.04 * q); if (S.trade) S.trade.cap = Math.min(1.6, S.trade.cap + 0.2 * q); } }];
 const fiscInit = (S) => { const E = S.ec; E.fees = 0.015; E.prop = 0.015; E.exempt = 0.2; E.arrears = 0; E.loanDue = 0; E.burden = [0, 0, 0];
   S.loans = []; S.fisc = { arrY: 0, seized: 0, lastRevolt: -999, lastAuction: -999, squeeze: [] }; };
 function burden(S) { const E = S.ec;
@@ -1092,12 +1191,213 @@ function fiscView(S) { const E = S.ec; burden(S);
 const FSCHEME = { loanpad: (S, sc, a) => [`Padded loan: the ${sc.extra.proj} cost ${peso(sc.amt)} more than comparable work`, `Auditors compared the ${peso(sc.extra.total)} project, funded by ${sc.extra.lender}, with similar works elsewhere. ${a} signed the loan; ${sc.firm} won the contract ${sc.extra.tied ? 'without bidding, a condition set by the lender' : 'as the only bidder'}. Residents will be repaying it until Year ${sc.extra.endY}.`] };
 Object.assign(EXPOSE, FSCHEME); SCHEME_NAME.loanpad = 'padded loan projects';
 
+/* ---------- Islands, trade and local governments (engine 10) ----------
+   Luzon, the Visayas and Mindanao produce different things and ship the difference between their ports.
+   Storms halt sailings, ferries sink, customs lets smuggled rice through, mayors charge trucks "pass-through"
+   fees and governors ban pork from islands with swine fever. What does not arrive raises that island's prices.
+   Each city or municipality has its own mayor and each province a governor, elected every three years with a
+   three-term limit; they get a share of national taxes, and some steal it. Patterns: EO 41 (2023) on
+   pass-through fees, provincial ASF pork bans (2019–2023), the 2008 Princess of the Stars sinking, PIDS on
+   cabotage and shipping costs, the Mandanas-Garcia ruling on local tax shares, and Senate probes of rice smuggling. */
+const GOODS = ['rice', 'fish', 'pork', 'sugar', 'fruit', 'goods'];
+const GLABEL = { rice: 'rice', fish: 'fish', pork: 'pork', sugar: 'sugar', fruit: 'bananas and coconut', goods: 'factory goods and fuel' };
+const PROD = [[1.05, 0.8, 1.05, 0.35, 0.35, 1.55], [0.75, 1.3, 1.0, 1.9, 0.75, 0.75], [1.15, 1.35, 0.95, 0.55, 2.1, 0.45]]; // per head, by island group
+const CONS = [1, 1, 1, 0.7, 0.6, 1.1];
+const BASKET = [0.4, 0.2, 0.15, 0.05, 0.05, 0.15]; // share of a household's spending
+const PAIRS = [[0, 1, 0.11, 1.0], [1, 2, 0.1, 0.9], [0, 2, 0.06, 1.5]]; // island a, island b, sailing capacity per head, cost
+const LCLANS = ['Lacsamana', 'Magsino', 'Dimayuga', 'Macaraeg', 'Sevilla', 'Montejo', 'Ybañez', 'Escaño', 'Alcantara', 'Buenaflor', 'Dalisay', 'Tumampos', 'Gahaman', 'Dela Plata', 'Villaroyo', 'Tongco'];
+const LSCHEME = {
+  ghost: { n: 'ghost barangay health stations', src: 'flood', h: (l, o, a) => [`COA flags ${a} in "completed" barangay health stations in ${l.name} that no one can find`, `Auditors visited 14 sites listed as finished in ${l.prov}. Nine were empty lots; five were the same building photographed from different sides. ${o} says the report is "politically motivated."`] },
+  quarry: { n: 'quarry permits', src: 'flood', h: (l, o, a) => [`Quarry operators in ${l.prov} paid ${o} for permits, ex-aide says`, `The former aide says ${a} in "facilitation" went to ${o.startsWith('Governor') ? 'the provincial capitol' : 'city hall'} while riverbanks were stripped of gravel. Residents downstream blame the quarries for worse floods.`] },
+  jueteng: { n: 'illegal numbers protection', src: 'jueteng', h: (l, o, a) => [`Jueteng collectors name ${o} as protector in ${o.startsWith('Governor') ? l.prov : l.name}`, `A collector's ledger lists monthly payments totalling ${a} to "the office." Bets are still taken openly in the public market.`] },
+  passfee: { n: 'pass-through fees', src: 'eo41', h: (l, o, a) => [`Truckers pay ${a} a year in "pass-through" fees on national roads in ${l.prov}`, `${o}'s ordinance charges every cargo truck that crosses the ${o.startsWith('Governor') ? 'province' : 'city'}, though the roads were built with national funds. Truckers say the cost ends up in the price of vegetables.`] },
+  payroll: { n: 'ghost job orders', src: 'flood', h: (l, o, a) => [`${l.name} city hall payroll swells with "job order" workers before the election`, `COA found ${a} paid to casual workers, many of them campaign volunteers and some who say they never worked a day. ${o} calls them "frontliners."`] },
+  relief: { n: 'local relief packs', src: 'yolanda', h: (l, o, a) => [`${l.name} relief packs priced at double, suppliers linked to ${o}'s relatives`, `The city bought ${a} in rice, noodles and canned goods without bidding after the disaster. Two suppliers share an address with the mayor's sister.`] }
+};
+const offName = o => o.first + ' ' + o.fam;
+function mkOff(S, l, o) { // a local official (not one of the national agents)
+  const dyn = o && o.dyn != null ? o.dyn : ch(S, 0.72), fam = o && o.fam ? o.fam : dyn ? pick(S, LCLANS) : pick(S, SUR);
+  const ref = o && o.ref != null ? o.ref : !dyn && ch(S, 0.35);
+  return { first: pick(S, FIRST), fam, dyn, ref, party: ref ? 'BL' : pick(S, ['KBA', 'UNA', 'KBA', 'UNA', 'IND']), greed: ref ? 0.15 + R(S) * 0.25 : 0.35 + R(S) * 0.5, terms: 1, st: 'office', since: S.day, wealth: 1 };
+}
+function lguFor(S, d) { const L = S.lgu.filter(l => l.d === d); if (!L.length) return 0; let w = 0; for (const l of L) w += l.r * l.r; let r = R(S) * w; for (const l of L) { r -= l.r * l.r; if (r <= 0) return l.id; } return L[0].id; }
+const groupOf = d => DGROUP[d];
+function islesInit(S) {
+  for (const l of S.lgu) { l.mayor = mkOff(S, l); l.svc = 0.5 + R(S) * 0.15; l.leak = 0; l.scandals = 0; l.pop = 0; }
+  S.prov = {}; for (const l of S.lgu) if (l.prov !== 'Metro Manila' && !S.prov[l.prov]) S.prov[l.prov] = { gov: mkOff(S, l), seat: l.id };
+  S.lsch = []; S.lstolen = 0;
+  S.trade = { rp: [1, 1, 1], vol: ROUTES.map(() => 0), flow: [0, 0, 0], unmet: [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]], cost: [1, 1, 1], halt: 0, haltSeen: -1, fee: [0, 0, 0], cap: 1, bridge: 0, cabo: 0, asf: null, ban: [false, false, false], smug: 0, sank: null, lastGap: -999, lastCabo: -999, eo: 0, farm0: S.ec.farm };
+  for (const c of S.cit) if (c.lg == null) c.lg = lguFor(S, c.d);
+}
+const pres = S => byRole(S, 'mayor');
+const allied = (S, o) => { const p = pres(S); return !!p && o.party === p.party; };
+// ---- trade ----
+function tradeDaily(S) {
+  const T2 = S.trade;
+  if (S.storm) { T2.halt++; if (T2.haltSeen !== S.stormN) { T2.haltSeen = S.stormN; if (S.storm.pow < 0.7 && !ch(S, 0.15)) return; const n = ri(S, 3, 40) * 1000;
+    news(S, 'TRADE', 2, `Coast Guard halts sea trips as Typhoon ${S.storm.name} nears; ${n.toLocaleString('en-US')} passengers stranded`, `Ferries and cargo ships stayed in port at Batangas, Matnog and Cebu. Trucks of rice and vegetables bound for the Visayas and Mindanao are queued for kilometers.`, { loc: locOf(S.lgu.find(l => l.name === 'Batangas City').pier), src: 'ferry' }); } }
+  const sk = T2.sank; if (sk && S.day === sk.verdict) {
+    T2.sank = null;
+    if (S.impunity > 0.55 || ch(S, 0.3)) news(S, 'TRADE', 3, `Board of Marine Inquiry fines ${sk.line}; its other ships keep sailing`, `The board blamed the captain, who died in the sinking. Families of the ${sk.dead} dead are still waiting for compensation. The owner is a known campaign donor.`, { loc: sk.loc, src: 'ferry' });
+    else { T2.cap = Math.max(0.6, T2.cap - 0.05); news(S, 'TRADE', 3, `${sk.line} loses its franchise after the ${sk.ship} sinking`, `The Board of Marine Inquiry found the ship should never have sailed into the storm. Fares on the route rose as rivals took over.`, { loc: sk.loc, src: 'ferry' }); }
+  }
+}
+function tradeMonth(S) {
+  const T2 = S.trade, E = S.ec, popG = [0, 0, 0]; for (const c of S.cit) popG[groupOf(c.d)]++;
+  const tot = Math.max(1, popG[0] + popG[1] + popG[2]), farmF = cl(E.farm / (T2.farm0 || 55), 0.4, 1.3);
+  const stormy = cl(T2.halt / 30); T2.halt = 0;
+  // production and need, by island
+  const sur = [0, 1, 2].map(g => GOODS.map((gd, j) => {
+    let m = PROD[g][j];
+    if (j <= 1 || j === 3 || j === 4) m *= j === 1 ? 1 : farmF;
+    if (S.drought > 0 && g === 2 && (j === 0 || j === 4)) m *= 0.7; if (S.drought > 0 && g === 1 && j === 3) m *= 0.8;
+    if (S.ash > 0 && g === 0 && j <= 1) m *= 0.82;
+    if (stormy > 0 && g <= 1 && (j === 1 || j === 0)) m *= 1 - 0.35 * stormy;
+    if (T2.asf && T2.asf.g === g && j === 2) m *= 0.55;
+    if (T2.smug > 0 && (j === 0 || j === 3)) m *= 1.08; // smuggled imports land in every port
+    return popG[g] * (m - CONS[j]);
+  }));
+  // shipping between islands: capacity, cost, bans
+  const capOf = p => tot * p[2] * T2.cap * (1 - stormy) * (p[0] === 0 && p[1] === 1 ? 1 + 0.4 * T2.bridge : 1);
+  const costOf = p => p[3] * (0.7 + 0.3 * S.prices) * (1 + T2.fee[p[0]] + T2.fee[p[1]] + 0.15 * S.impunity) * (p[0] === 0 && p[1] === 1 ? 1 - 0.25 * T2.bridge : 1) * (1 - 0.15 * T2.cabo);
+  const left = PAIRS.map(capOf), flow = [0, 0, 0], inCost = [0, 0, 0], inVol = [0, 0, 0];
+  const unmet = [0, 1, 2].map(() => GOODS.map(() => 0));
+  for (let j = 0; j < GOODS.length; j++) for (let g = 0; g < 3; g++) {
+    let need = -sur[g][j]; if (need <= 0) continue;
+    for (let k = 0; k < PAIRS.length && need > 0; k++) { const p = PAIRS[k]; if (p[0] !== g && p[1] !== g) continue; const o = p[0] === g ? p[1] : p[0];
+      if (j === 2 && T2.asf && T2.asf.g === o && T2.ban[g]) continue; // provinces refuse pork from the infected island
+      const q = Math.min(need, Math.max(0, sur[o][j]), left[k]); if (q <= 0) continue;
+      need -= q; sur[o][j] -= q; left[k] -= q; flow[k] += q; inCost[g] += q * costOf(p); inVol[g] += q; }
+    unmet[g][j] = need / Math.max(1, popG[g] * CONS[j]);
+  }
+  T2.flow = flow; T2.unmet = unmet.map(u => u.map(v => Math.round(v * 1000) / 1000));
+  for (let g = 0; g < 3; g++) {
+    T2.cost[g] = inVol[g] ? inCost[g] / inVol[g] : 1;
+    const gap = GOODS.reduce((a, gd, j) => a + BASKET[j] * unmet[g][j], 0);
+    const target = cl(1 + 0.9 * gap + 0.12 * (T2.cost[g] - 1) * Math.min(1, inVol[g] / Math.max(1, popG[g] * 0.3)), 0.85, 1.8);
+    T2.rp[g] += (target - T2.rp[g]) * 0.35;
+  }
+  // which routes carry the flow (drives the ships on the map)
+  T2.vol = ROUTES.map(r => { const a = groupOf(S.lgu.find(l => l.name === r[0]).d), b = groupOf(S.lgu.find(l => l.name === r[1]).d); if (a === b) return stormy > 0.5 ? 0 : 1; const k = PAIRS.findIndex(p => (p[0] === a && p[1] === b) || (p[0] === b && p[1] === a)); const n = ROUTES.filter(r2 => { const a2 = groupOf(S.lgu.find(l => l.name === r2[0]).d), b2 = groupOf(S.lgu.find(l => l.name === r2[1]).d); return (a2 === PAIRS[k][0] && b2 === PAIRS[k][1]) || (a2 === PAIRS[k][1] && b2 === PAIRS[k][0]); }).length; return Math.round(flow[k] / n / Math.max(1, tot * 0.012) * 10) / 10; });
+  const used = flow.reduce((a, b) => a + b, 0) / Math.max(1, PAIRS.reduce((a, p) => a + capOf(p), 0) || 1);
+  E.smes += (Math.min(1, used) - 0.5) * 0.3 - (T2.rp[1] + T2.rp[2] - 2) * 0.6;
+  if (T2.smug > 0) { T2.smug--; E.farm = Math.max(25, E.farm - 0.35); S.treasury -= 0.8; }
+  if (T2.asf) { T2.asf.left--; if (T2.asf.left <= 0) { news(S, 'TRADE', 2, `Pork bans lifted as swine fever recedes in ${GROUPS[T2.asf.g]}`, `Hog raisers who lost their herds are still waiting for the promised indemnity. Pork prices remain above pre-outbreak levels.`, { loc: DCENTER[T2.asf.g === 0 ? 1 : T2.asf.g === 1 ? 2 : 3], src: 'asf' }); T2.asf = null; T2.ban = [false, false, false]; } }
+  for (let g = 0; g < 3; g++) T2.fee[g] = Math.max(0, T2.fee[g] - 0.002);
+  tradeEvents(S, popG);
+}
+function tradeEvents(S, popG) {
+  const T2 = S.trade, rice = g => Math.round(50 * S.prices * T2.rp[g]);
+  // inter-island price gaps
+  const hi = [0, 1, 2].reduce((a, g) => T2.rp[g] > T2.rp[a] ? g : a, 0);
+  if (S.day - T2.lastGap > 330 && T2.rp[hi] - Math.min(...T2.rp) > 0.12 && ch(S, 0.35)) { T2.lastGap = S.day; const lo = [0, 1, 2].reduce((a, g) => T2.rp[g] < T2.rp[a] ? g : a, 0);
+    const short = GOODS.map((g, j) => [g, T2.unmet[hi][j]]).filter(x => x[1] > 0.05).sort((a, b) => b[1] - a[1]).map(x => GLABEL[x[0]]);
+    news(S, 'TRADE', 3, `Rice costs ₱${rice(hi)} a kilo in ${GROUPS[hi]}, ₱${rice(lo)} in ${GROUPS[lo]}`, `Ships cannot carry enough ${short.length ? short.slice(0, 2).join(' and ') : 'cargo'} between the islands. ${T2.fee[hi] > 0.05 ? 'Truckers add the pass-through fees charged by local governments. ' : ''}${T2.cost[hi] > 1.4 ? 'Freight rates are among the highest in the region.' : 'Traders blame port delays.'}`, { loc: DCENTER[hi === 0 ? 1 : hi === 1 ? 2 : 3], src: T2.fee[hi] > 0.05 ? 'eo41' : 'cabotage' }); }
+  // cabotage: domestic shipping costs more than going through a foreign port
+  if (!T2.cabo && S.day - T2.lastCabo > 1500 && Math.max(...T2.cost) > 1.35 && ch(S, 0.08)) { T2.lastCabo = S.day;
+    news(S, 'TRADE', 3, `Study: shipping a container from Manila to Cagayan de Oro costs more than sending it via Kaohsiung`, `Economists blame the cabotage rule that keeps foreign ships off domestic routes and lets a few local lines set rates. Shipowners say the problem is old ports.`, { loc: locOf(S.lgu.find(l => l.name === 'Cagayan de Oro').pier), src: 'cabotage' });
+    if (councilControl(S) === 'reform' && ch(S, 0.6)) { T2.cabo = 1; news(S, 'COUNCIL', 3, `Congress lets foreign ships carry cargo between Philippine ports`, `Shipowners' groups warned of job losses; exporters in Mindanao welcomed the vote.`, { loc: locOf(S.civic.hall), src: 'cabotage' }); } }
+  // pass-through fees pile up until the President bans them
+  const fee = (T2.fee[0] + T2.fee[1] + T2.fee[2]) / 3, m = pres(S);
+  if (fee > 0.06 && S.day - T2.eo > 1500 && m && (bloc(m) === 'reform' || S.prices > 1.15 || ch(S, 0.15)) && ch(S, 0.3)) { T2.eo = S.day; T2.fee = T2.fee.map(f => f * 0.35);
+    const defy = S.lgu.filter(l => l.mayor.greed > 0.7).slice(0, 3).map(l => l.name);
+    news(S, 'TRADE', 3, `President ${pname(m)} orders local governments to stop charging trucks "pass-through" fees`, `The order bars fees on vehicles carrying goods over national roads. ${defy.length ? `City halls in ${defy.join(', ')} say they will keep collecting until a court says otherwise.` : 'Truckers expect vegetable prices to ease.'}`, { loc: locOf(S.civic.hall), src: 'eo41' }); }
+  // African swine fever: provinces ban pork from the infected island
+  if (!T2.asf && ch(S, 0.012)) { const g = pick(S, [0, 0, 1, 2]), l = pick(S, S.lgu.filter(x => groupOf(x.d) === g)); T2.asf = { g, left: ri(S, 8, 22) };
+    news(S, 'TRADE', 3, `African swine fever confirmed in ${l.prov} hog farms`, `Quarantine teams are culling pigs within a kilometer of the farms. Backyard raisers say the indemnity does not cover a sow.`, { loc: [l.x, l.z], src: 'asf' });
+    for (let o = 0; o < 3; o++) if (o !== g && ch(S, 0.75)) { T2.ban[o] = true; const govs = Object.keys(S.prov).filter(p => groupOf(S.lgu[S.prov[p].seat].d) === o); const pv = pick(S, govs), gv = S.prov[pv].gov;
+      news(S, 'LOCAL', 3, `Governor ${offName(gv)} bans pork from ${GROUPS[g]}; checkpoints at the ${pv} border`, `Trucks and ferries are searched for pork and processed meat. ${ch(S, 0.5) ? 'The national government asked provinces to allow inspected meat; several governors refused, citing local autonomy.' : 'Pork prices rose overnight.'}`, { loc: [S.lgu[S.prov[pv].seat].x, S.lgu[S.prov[pv].seat].z], src: 'asf' }); } }
+  // smuggling through ports
+  if (!T2.smug && ch(S, 0.006 * (0.5 + S.impunity))) { T2.smug = ri(S, 6, 18); const l = pick(S, S.lgu.filter(x => x.port));
+    news(S, 'TRADE', 3, `Smuggled rice and sugar flood ${GROUPS[groupOf(l.d)]} markets; farmers cannot sell their harvest`, `Containers declared as "construction materials" cleared the ${l.name} port in hours. Farmgate prices for palay fell below production cost.`, { loc: locOf(l.pier), src: 'smuggle' });
+    if (ch(S, 0.5)) news(S, 'INQUIRY', 3, `Senate hearing on agricultural smuggling: customs officials cannot say who imported the rice`, `Senators asked why no smuggler has been jailed under the anti-agricultural smuggling law. A customs collector was reassigned, not charged.`, { loc: locOf(S.civic.hall), src: 'smuggle' }); }
+  // a ferry sinks
+  const stormy = !!S.storm || S.day % 365 > 170 && S.day % 365 < 300;
+  if (!T2.sank && ch(S, 0.0018 * (0.6 + S.impunity) * (stormy ? 2.5 : 1) * (1.2 - S.audit))) {
+    const r = pick(S, ROUTES), a = S.lgu.find(l => l.name === r[0]), b = S.lgu.find(l => l.name === r[1]), line = pick(S, ['Bagong Dagat Lines', 'Mabuhay Sea Transport', 'Estrella del Mar Shipping', 'Tres Islas Ferries']), ship = 'MV ' + pick(S, ['Reina del Sur', 'Doña Pilar', 'Princess of the Islands', 'Star of the South', 'San Lorenzo']);
+    const dead = ri(S, 40, 900), ws = locOf(a.pier), we = locOf(b.pier), loc = [Math.round((ws[0] + we[0]) / 2), Math.round((ws[1] + we[1]) / 2)];
+    T2.sank = { line, ship, dead, loc, verdict: S.day + ri(S, 120, 400) };
+    news(S, 'TRADE', 5, `${ship} capsizes between ${a.name} and ${b.name}; ${dead} feared dead`, `The ferry left port ${S.storm ? `as Typhoon ${S.storm.name} approached` : 'overloaded, with more passengers than its manifest listed'}. Coast Guard divers are searching the hull. Relatives crowd the ${line} office for a list of names.`, { loc, src: 'ferry' });
+    for (const c of S.cit) if (groupOf(c.d) === groupOf(b.d)) { c.anger = cl(c.anger + 0.05); c.trust = cl(c.trust - 0.03); }
+  }
+}
+// ---- local governments ----
+function lguMonth(S) {
+  const p = pres(S), anger = new Array(S.lgu.length).fill(0), n = new Array(S.lgu.length).fill(0);
+  for (const c of S.cit) { const k = c.lg != null ? c.lg : 0; anger[k] += c.anger; n[k]++; }
+  for (const l of S.lgu) {
+    const o = l.mayor; l.pop = n[l.id]; l.anger = n[l.id] ? anger[l.id] / n[l.id] : 0.3;
+    if (o.st === 'susp' && S.day >= o.back) { o.st = 'office'; news(S, 'LOCAL', 1, `Mayor ${offName(o)} returns to ${l.name} city hall after suspension`, `Supporters lined the road with tarpaulins.`, { loc: locOf(l.hall) }); }
+    const ally = p && o.party === p.party;
+    l.svc += (cl(0.3 + 0.4 * S.services + 0.3 * (1 - o.greed) + (ally ? 0.05 : -0.04) - Math.min(0.2, l.leak * 0.04)) - l.svc) * 0.05; l.leak *= 0.97;
+    if (o.st === 'office' && ch(S, 0.006 * Math.pow(o.greed, 1.5) * (0.4 + S.impunity))) lguScheme(S, l, o, 'mayor');
+    if (o.ref && o.st === 'office' && ch(S, 0.0015)) news(S, 'LOCAL', 2, pick(S, [`${l.name} posts every contract and receipt online`, `${l.name} opens its budget hearings to the public`, `${l.name} city hall bans tarpaulins with officials' faces`]), `Mayor ${offName(o)} says residents can check each peso. The city's audit has come back clean for ${o.terms > 1 ? o.terms + ' terms' : 'the first time in years'}.`, { loc: locOf(l.hall), src: 'march' });
+  }
+  for (const pv in S.prov) { const g = S.prov[pv].gov, l = S.lgu[S.prov[pv].seat]; if (g.st === 'office' && ch(S, 0.004 * Math.pow(g.greed, 1.5) * (0.4 + S.impunity))) lguScheme(S, l, g, 'gov'); else if (g.st === 'susp' && S.day >= g.back) g.st = 'office'; }
+  // exposure of local schemes
+  for (const s of S.lsch) {
+    if (s.found || S.day - s.day < 30) continue;
+    if (!ch(S, 0.025 * (0.3 + S.audit + S.press))) continue;
+    s.found = true; const l = S.lgu[s.l], o = s.who === 'gov' ? (S.prov[l.prov] || {}).gov : l.mayor; if (!o) continue;
+    const t = (s.who === 'gov' ? 'Governor ' : 'Mayor ') + offName(o), [h, b] = LSCHEME[s.k].h(l, t, peso(s.amt));
+    news(S, 'LOCAL', 3, h, b, { loc: locOf(l.hall), src: LSCHEME[s.k].src }); l.scandals++; for (const c of S.cit) if (c.lg === l.id) c.anger = cl(c.anger + 0.04);
+    const r = R(S);
+    if (r < S.ombud * 0.45) { o.st = 'susp'; o.back = S.day + 180; news(S, 'LOCAL', 2, `Ombudsman suspends ${t} for six months`, `The preventive suspension lets investigators review the records. ${o.dyn ? `The ${o.fam} family's allies on the ${t.startsWith('Governor') ? 'provincial board' : 'city council'} called it harassment.` : `Supporters held a prayer rally outside the ${t.startsWith('Governor') ? 'provincial capitol' : 'city hall'}.`}`, { loc: locOf(l.hall) }); }
+    else if (r < S.ombud * 0.6) { const old = offName(o); const nw = mkOff(S, l, { dyn: false }); nw.terms = 0; if (s.who === 'gov') S.prov[l.prov].gov = nw; else l.mayor = nw; S.impunity = cl(S.impunity - 0.005);
+      news(S, 'LOCAL', 3, `${old} dismissed from service and barred from office for life`, `The Ombudsman found grave misconduct in the ${LSCHEME[s.k].n} case. ${offName(nw)}, the vice ${s.who === 'gov' ? 'governor' : 'mayor'}, took the oath the same afternoon.`, { loc: locOf(l.hall) }); }
+  }
+  if (S.lsch.length > 400) S.lsch = S.lsch.filter(s => !s.found || S.day - s.day < 2000);
+}
+function lguScheme(S, l, o, who) {
+  const crisis = S.dis && S.dis.find(d => d.d === l.d && S.day - d.day < 90);
+  const k = crisis && ch(S, 0.6) ? 'relief' : pick(S, ['ghost', 'ghost', 'quarry', 'jueteng', 'payroll', l.port || ch(S, 0.5) ? 'passfee' : 'ghost']);
+  const amt = (0.02 + R(S) * 0.2) * (who === 'gov' ? 1.4 : 1) * (0.6 + l.r / 4);
+  S.lsch.push({ l: l.id, k, amt, day: S.day, found: false, who }); S.lstolen += amt; l.leak += amt; o.wealth += amt;
+  if (k === 'passfee') S.trade.fee[groupOf(l.d)] = cl(S.trade.fee[groupOf(l.d)] + 0.03, 0, 0.4);
+}
+function lguYear(S, y) {
+  const p = pres(S); if (!p) return;
+  const al = S.lgu.filter(l => l.mayor.party === p.party).length;
+  if (y === 2 || y % 6 === 2) news(S, 'LOCAL', 2, `Local governments get their share of national taxes; ${al} of ${S.lgu.length} city halls are run by the President's party`, `Since the Supreme Court's Mandanas ruling, cities and provinces receive a larger share of national taxes. Mayors outside the President's party say their projects still wait longest for release.`, { loc: locOf(S.civic.hall), src: 'mandanas' });
+}
+function localElection(S) {
+  const p = pres(S); let dyn = 0, ref = 0, swaps = [], upsets = [], kept = 0;
+  const run = (l, o, set, title) => {
+    const limited = o.terms >= 3, scandal = S.lsch.some(s => s.l === l.id && s.found && S.day - s.day < 1100 && s.who === (title === 'Mayor' ? 'mayor' : 'gov'));
+    let heir = null; if (limited) heir = o.dyn && ch(S, 0.75) ? Object.assign(mkOff(S, l, { dyn: true, fam: o.fam, ref: false }), { terms: 0 }) : null;
+    const side = limited ? heir : o;
+    const aw = S.cit.filter(c => c.lg === l.id).reduce((a, c) => a + c.aware, 0) / Math.max(1, l.pop || 1);
+    const sInc = side ? 0.7 + (side.dyn ? 0.22 : 0) + S.impunity * 0.25 - (l.anger || 0.3) * 0.35 - (scandal ? 0.2 : 0) + (side.ref ? 0.2 : 0) : 0;
+    const sRef = 0.1 + (l.anger || 0.3) * aw * 0.7 + S.press * 0.1;
+    if (side && R(S) < sInc / (sInc + sRef)) { const w = side; w.terms = (w.terms || 0) + 1; set(w); if (heir) swaps.push(`${title.toLowerCase()} ${offName(o)} in ${title === 'Mayor' ? l.name : l.prov} hands the seat to ${offName(heir)}`); else kept++; }
+    else { const rf = ch(S, side ? 0.6 : 0.3), w = mkOff(S, l, { dyn: !rf && ch(S, 0.7), ref: rf }); w.terms = 1; set(w); if (w.ref) upsets.push(title === 'Mayor' ? l.name : l.prov); }
+  };
+  for (const l of S.lgu) { run(l, l.mayor, w => { l.mayor = w; }, 'Mayor'); if (l.mayor.dyn) dyn++; if (l.mayor.ref) ref++; }
+  for (const pv in S.prov) { const P = S.prov[pv]; run(S.lgu[P.seat], P.gov, w => { P.gov = w; }, 'Governor'); }
+  const govDyn = Object.values(S.prov).filter(P => P.gov.dyn).length, nG = Object.keys(S.prov).length;
+  news(S, 'LOCAL', 4, `Local elections: political families keep ${dyn} of ${S.lgu.length} city halls and ${govDyn} of ${nG} provinces`, `${upsets.length ? `Reform candidates won in ${upsets.slice(0, 4).join(', ')}${upsets.length > 4 ? ' and ' + (upsets.length - 4) + ' more' : ''}. ` : 'No incumbent family lost a major city. '}${swaps.length ? `In ${swaps.length} ${swaps.length === 1 ? 'place' : 'places'} a term-limited official was succeeded by a spouse or child.` : ''}`, { loc: locOf(S.civic.hall), src: 'dynasty' });
+  if (swaps.length) news(S, 'LOCAL', 2, `Term limits, family style: ${swaps[0][0].toUpperCase() + swaps[0].slice(1)}`, `The outgoing ${swaps[0].startsWith('governor') ? 'governor will run for the provincial board' : 'mayor will run for vice mayor'} instead. "The people asked for continuity," a family spokesman said.`, { loc: locOf(S.civic.hall), src: 'dynasty' });
+  if (ch(S, 0.45)) { const l = pick(S, S.lgu.filter(x => x.d === 3 || x.d === 4 || x.d === 1)), dead = ri(S, 1, 6);
+    news(S, 'CRIME', 4, `Election violence: convoy of a mayoral candidate ambushed in ${l.prov}; ${dead} dead`, `Police blame a rival clan's private army. The town has been placed under Comelec control.`, { loc: [l.x, l.z] }); }
+  // after a national election, mayors move to the winner's party
+  if (p && S.day % TERM === 0) { let k = 0; for (const l of S.lgu) if (l.mayor.party !== p.party && !l.mayor.ref && ch(S, 0.55)) { l.mayor.party = p.party; k++; } for (const pv in S.prov) { const g = S.prov[pv].gov; if (g.party !== p.party && !g.ref && ch(S, 0.5)) { g.party = p.party; k++; } }
+    if (k) news(S, 'LOCAL', 3, `${k} mayors and governors join President ${pname(p)}'s party within a month of the election`, `Party-switching after an election is so common the word for it is "balimbing" — a fruit with many sides. Allied local officials expect faster release of projects.`, { loc: locOf(S.civic.hall), src: 'dynasty' }); }
+}
+function islesView(S) {
+  const p = pres(S), T2 = S.trade, popG = [0, 0, 0]; for (const c of S.cit) popG[groupOf(c.d)]++;
+  return {
+    groups: GROUPS.map((n, g) => ({ n, pop: popG[g], rp: T2.rp[g], rice: Math.round(50 * S.prices * T2.rp[g]), cost: T2.cost[g], fee: T2.fee[g], short: GOODS.filter((gd, j) => T2.unmet[g][j] > 0.05).map(gd => GLABEL[gd]), ban: T2.ban[g] && T2.asf ? GROUPS[T2.asf.g] : null })),
+    flow: T2.flow, halt: !!S.storm, asf: T2.asf ? GROUPS[T2.asf.g] : null, smug: T2.smug > 0, bridge: T2.bridge, cabo: T2.cabo, lstolen: S.lstolen,
+    lgus: S.lgu.map(l => ({ id: l.id, name: l.name, prov: l.prov, g: groupOf(l.d), mayor: offName(l.mayor), party: l.mayor.party, dyn: l.mayor.dyn, ref: l.mayor.ref, terms: l.mayor.terms, st: l.mayor.st, ally: !!p && l.mayor.party === p.party, svc: l.svc, scandals: l.scandals, gov: S.prov[l.prov] && S.prov[l.prov].seat === l.id ? offName(S.prov[l.prov].gov) : null }))
+  };
+}
 const POPCAP = 1500;
-function houseCount(S) { let n = 0; for (let i = 0; i < N * N; i++) { const b = S.b[i]; if (b && b.k === 'house' && b.st === 'ok') n++; } return n; }
+function houseCount(S) { let n = 0; for (const i in S.b) { const b = S.b[i]; if (b.k === 'house' && b.st === 'ok') n++; } return n; }
 function mkCit(S, d, age, o) {
   const cls = d === 0 ? 2 : d === 4 || d === 3 ? 0 : (ch(S, 0.5) ? 1 : 0);
   const c = Object.assign({ id: S.nid++, first: pick(S, FIRST), fam: pick(S, SUR), age, gen: 0, pname: null, grudge: null, job: null, d, cls, anger: 0.2, trust: 0.45, mem: 0,
     aware: cl([0.25, 0.5, 0.75][cls] + (R(S) - 0.5) * 0.4), buy: cl([0.7, 0.35, 0.1][cls] + (R(S) - 0.5) * 0.3), th: cl(0.45 + R(S) * 0.5), act: false, loyal: null, bought: null, home: -1, eff: 0.5, help: 0.3, faith: S.faiths ? pickFaith(S, cls === 0) : -1 }, o || {});
+  if (c.lg == null && S.lgu) c.lg = lguFor(S, c.d);
   S.cit.push(c); return c;
 }
 /* Country growth: new homes follow population; when lots run out the country sprawls onto farmland. */
@@ -1372,7 +1672,9 @@ function step(S) {
   weather(S, c.doy); rollDisasters(S, c.doy); crisisStep(S);
   if (S.outbreak > 0) S.outbreak--; else if (ch(S, 0.00035)) { S.outbreak = 160; news(S, 'HEALTH', 4, `Outbreak declared: public hospitals overwhelmed by fever cases`, `The country declared a health emergency. Emergency procurement rules now allow purchases without public bidding.`, { loc: locOf(S.civic.clinic) }); for (const c2 of S.cit) c2.anger = cl(c2.anger + 0.04);  crisisVictims(S, ri(S, 0, 1), c2 => c2.age < 12 || c2.age > 65, 'illness'); startCrisis(S, 'epidemic', { sev: 0.5, len: 120 }); }
   if (S.cartel > 0) S.cartel--;
-  if (day % 30 === 0) { econMonth(S); fiscMonth(S); }
+  if (day % 30 === 0) { econMonth(S); fiscMonth(S); tradeMonth(S); }
+  if (day % 30 === 10) lguMonth(S);
+  tradeDaily(S);
   if (S.loans.length) loansDaily(S);
   if (day % 30 === 15) faithMonth(S);
   if (S.ec.outage > 0.3 && ch(S, 0.05)) S.ec.outDays = 3; else if (S.ec.outDays) S.ec.outDays--;
@@ -1401,7 +1703,7 @@ function step(S) {
   // citizens
   const svc = S.services, pr = S.prices;
   for (const ci of S.cit) {
-    const base = (1 - svc) * 0.24 + (pr - 1) * (ci.cls === 0 ? 0.55 : 0.28) + (ci.flooded ? 0.15 : 0) + ci.mem * 0.25 + (ci.emp === false ? 0.12 : 0) + (ci.cls === 0 ? S.ec.hunger * 0.25 : 0) + (S.fbias && S.fbias[ci.faith] ? Math.min(0.15, S.fbias[ci.faith] * 0.08) : 0);
+    const rp = S.trade ? S.trade.rp[DGROUP[ci.d]] : 1, base = (1 - (svc * 0.65 + (S.lgu && ci.lg != null ? S.lgu[ci.lg].svc : svc) * 0.35)) * 0.24 + (pr * rp - 1) * (ci.cls === 0 ? 0.55 : 0.28) + (ci.flooded ? 0.15 : 0) + ci.mem * 0.25 + (ci.emp === false ? 0.12 : 0) + (ci.cls === 0 ? S.ec.hunger * 0.25 * rp : 0) + (S.fbias && S.fbias[ci.faith] ? Math.min(0.15, S.fbias[ci.faith] * 0.08) : 0);
     ci.anger = cl(ci.anger + (base - ci.anger) * 0.012);
     ci.mem *= 0.9993; if (ci.flooded) ci.flooded--;
     ci.trust = cl(ci.trust + ((0.75 - ci.mem * 0.7 - ci.anger * 0.35) - ci.trust) * 0.004);
@@ -1415,6 +1717,7 @@ function step(S) {
   if (t === TERM - CAMPAIGN) fileCandidacies(S);
   if (t === TERM - 14 && S.cands) voteBuying(S);
   if (t === 0 && day > 0 && S.cands) runElection(S);
+  if (day > 0 && day % (3 * YEAR) === 0) localElection(S);
 }
 
 /* ---------- Setup & public API ---------- */
@@ -1423,7 +1726,7 @@ function create(seed) {
     budget: 900, treasury: 900, leakYear: 0, stolen: 0, stolenTerm: 0, recovered: 0, healthFund: 120, services: 0.62, prices: 1, cartel: 0, outbreak: 0,
     impunity: 0.55, audit: 0.42, press: 0.55, ombud: 0.4, police: 0.7, flood: 0, storm: null, stormN: 0, term: 1, campaign: false, cands: null,
     protest: { share: 0, lvl: 0, days: 0 }, uprisingDay: -9999, uprisings: 0, flags: {}, murders: [], births: 0, deaths: 0, killed: 0 };
-  buildMap(S); mkCitizens(S); econInit(S); initFaiths(S);
+  buildMap(S); mkCitizens(S); econInit(S); initFaiths(S); islesInit(S);
   const seatClan = (role, clan) => { const p = clanPol(S, clan); p.role = role; p.status = 'office'; p.terms = 1; if (role === 'mayor') p.mayorTerms = 1; return p; };
   seatClan('mayor', CLANS[0]); seatClan('vm', CLANS[1]);
   [CLANS[0], CLANS[2], CLANS[3], CLANS[1]].forEach(c => seatClan('coun', c));
@@ -1466,7 +1769,7 @@ function restore(txt) {
   if (!S.perHouse) S.perHouse = S.cit.length / Math.max(1, houseCount(S));
   return S;
 }
-const ENGINE = 9;
+const ENGINE = 10;
 function minds(S) {
   const X = polX(S, null), clans = Object.keys(S.lrn).filter(k => !k.startsWith('p') && S.lrn[k].net && S.lrn[k].n > 0).map(k => { const b = S.lrn[k], o = fwd(b.net, X).o, q = {}; SKEYS.forEach((sk, i) => q[sk] = o[i]); const ks = Object.keys(b.tried || {});
     const best = ks.length ? ks.reduce((x, y) => q[x] > q[y] ? x : y) : null, worst = ks.length > 1 ? ks.reduce((x, y) => q[x] < q[y] ? x : y) : null;
@@ -1474,6 +1777,6 @@ function minds(S) {
   return { clans, street: cl(fwd(street(S), streetX(S)).o[0]), params: Object.values(S.lrn).filter(b => b.net).length * (12 * 10 + 10 + 10 * 14 + 14) + 55, belief: avg(S.cit, 'eff'), solo: Object.keys(S.lrn).filter(k => k.startsWith('p')).length };
 }
 function faithsView(S) { return { list: liveFaiths(S).map(f => ({ id: f.id, name: f.name, kind: FKIND[f.kind], n: members(S, f).length, tol: f.tol, zeal: f.zeal, col: f.col, bloc: f.bloc, leader: f.leader != null ? (S.cit.find(c => c.id === f.leader) || {}).first : null, exposed: f.exposed, born: f.born })).sort((a, b) => b.n - a.n), none: S.cit.filter(c => c.faith < 0).length, heat: Object.values(S.heat).reduce((a, b) => a + b, 0), law: S.flaw, total: S.faiths.length }; }
-const API = { PPL, EVT, fiscView, disView, faithsView, minds, houseCount, snapshot, restore, ENGINE, SECT, ISSUES, N, TERM, YEAR, DAY_MIN, EPOCH, DISTRICTS, DCENTER, PARTIES, SOURCES, create, step, advance, gameNow, fmt, cal, peso, pname, ptitle, inOffice, byRole, indicators, nextElectionDay, bloc, idx, pol };
+const API = { PPL, EVT, islesView, GROUPS, DGROUP, ROUTES, GX, GZ, TAAL, GOODS, fiscView, disView, faithsView, minds, houseCount, snapshot, restore, ENGINE, SECT, ISSUES, N, TERM, YEAR, DAY_MIN, EPOCH, DISTRICTS, DCENTER, PARTIES, SOURCES, create, step, advance, gameNow, fmt, cal, peso, pname, ptitle, inOffice, byRole, indicators, nextElectionDay, bloc, idx, pol };
 if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.HP = API;
 })(this);

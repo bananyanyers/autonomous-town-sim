@@ -10,7 +10,8 @@ The Kapuluan Herald is an autonomous, observer-only simulation of the Philippine
 
 | File | What it is |
 |---|---|
-| `index.html` | The page: newspaper, 3D diorama (three.js r128), panels |
+| `index.html` | The page: newspaper, 3D archipelago map (three.js r128), panels |
+| `newscam.js` | Kapuluan TV: a voxel scene for each opened story |
 | `sim.js` | The deterministic engine: politics, justice, unrest, elections, life and death, economy, investors |
 | `data/issues.js` | **The world-problem catalog.** Add news-sourced issues here without touching code |
 | `three.min.js` | three.js 0.128.0, bundled so the page needs no CDN |
@@ -26,14 +27,23 @@ Until engine 8 the world was Heils Pippin, a fictional river town. Engine 9 repl
 - **Offices.** The mayor became the President, the vice mayor the Vice President, councilors are senators, the town engineer is the Public Works Secretary and the treasurer the Budget Secretary. Laws pass through Congress; inquiries are Senate blue ribbon hearings; audits come from the Commission on Audit.
 - **One term.** As in the 1987 Constitution, a president serves a single six-year term and cannot run again. Political families field relatives instead.
 - **Scale.** Each simulated citizen stands for about 300,000 Filipinos (`PPL`), so 370 agents ≈ 111 million people. One in-game peso unit is ₱7 million (`MSCALE`), shown as ₱M, ₱B or ₱T. Each scheme stands for a program of many contracts, not a single deal, which is why amounts run to hundreds of billions. Deaths, faith members and displaced families in stories are scaled the same way (`EVT` = 1,000).
-- **Places.** The five districts are Metro Manila, Luzon, the Visayas, Mindanao, and Bicol and Samar. Rallies go to EDSA, the seat of power is Malacañang, rich enclaves are Forbes Park and Dasmariñas, and the volcano is Taal (Batangas and Cavite evacuate).
+- **Places.** The five regions are Metro Manila, Luzon, the Visayas, Mindanao and Bicol (see engine 10 for the map). Rallies go to EDSA, the seat of power is Malacañang, rich enclaves are Forbes Park and Dasmariñas, and the volcano is Taal (Batangas and Cavite evacuate).
 - **Infrastructure loans** are national programs: Mindanao irrigation, a Luzon–Samar bridge, farm-to-market roads, Bicol flood control, regional specialty hospitals and Visayas ports, financed by foreign export-import banks, a development bank, Retail Treasury Bonds and global dollar bonds.
 - **Taxes** are national: VAT and its exemptions, excise on fuel, sugary drinks and motorcycles, BIR enforcement, tax amnesties, and provincial property reassessment under the valuation law.
-- The diorama is a stylised voxel map, not a geographic one. The district labels mark which region each part of the map stands for.
+
+## Engine 10: the archipelago
+
+The map is now the Philippine archipelago, drawn from simplified coastlines (longitude and latitude projected onto a 128 × 128 grid, about 14 km per tile). The live world restarted from day 0 again.
+
+- **Islands.** Luzon, Mindoro, Palawan, Masbate, Samar, Leyte, Panay, Negros, Cebu, Bohol and Mindanao, with Laguna de Bay, Taal Lake and Volcano, the Cordillera, Sierra Madre and Mindanao highlands, the Bicol River, beaches and piers. The five sim regions map onto three island groups: Luzon (Metro Manila, Luzon, Bicol), the Visayas and Mindanao. Metro Manila covers the "Mega Manila" area so the capital has room to grow.
+- **45 local government units.** Real cities and provincial capitals (Manila, Quezon City, Baguio, Lipa, Batangas City, Naga, Iloilo, Cebu, Tacloban, Cagayan de Oro, Davao, Zamboanga and others), each with a city hall, roads and lots. Each has a mayor, and each province a governor, all fictional. Local elections run every three years with a three-term limit; term-limited family members hand the seat to a relative. After each national election, local officials switch to the President's party ("balimbing").
+- **Local schemes.** Ghost barangay health stations, quarry permits, jueteng protection, pass-through fees on trucks, padded job-order payrolls and overpriced relief packs. COA and the Ombudsman can suspend or dismiss local officials; reform mayors post contracts online.
+- **Trade.** Each island group produces and consumes rice, fish, pork, sugar, fruit and factory goods. Surpluses ship along 14 real routes (Manila–Cebu, Batangas–Calapan, Matnog–Samar, Cebu–Cagayan de Oro, Manila–Davao and others) with limited capacity. Shortfalls raise the island's prices, which feed hunger and anger. Typhoons halt shipping; ferries can sink; African swine fever leads governors to ban pork from other islands; rice smuggling, pass-through fees, the cabotage rule and the Luzon–Samar bridge all change costs.
+- **On the map.** Ships sail the routes (fewer when trade dries up, all in port during a typhoon). The camera keeps north up and tours a different town every 40 seconds, naming its mayor.
 
 ## Kapuluan TV (story scenes)
 
-`newscam.js` turns every Herald story into a "news photo" when it is opened. It builds a small voxel scene of the event (flood, typhoon, volcanic eruption, earthquake, market fire, drought, pandemic checkpoint, relief distribution, community pantry, protest, courtroom, hearing, kickback cash, ghost project, crime scene, wake, polling precinct, church, cult compound, police siege, market, AI data center, clinic queue, classroom, polluted river or government office), renders it at 256×144 and scales it up with hard pixels. A broadcast overlay sits on top: the channel bug, a LIVE or BREAKING tag, the headline chyron, and a "Real-life parallel" card linking the real news report the event is patterned on. Stories involving death or abuse are blurred, with a notice. No real photographs are used; every scene is drawn from blocks, and the overlay says so. To add a scene, add a case in `build()` and a rule in `pickScene()`.
+`newscam.js` turns every Herald story into a "news photo" when it is opened. It builds a small voxel scene of the event (flood, typhoon, volcanic eruption, earthquake, market fire, drought, pandemic checkpoint, relief distribution, community pantry, protest, courtroom, hearing, kickback cash, ghost project, crime scene, wake, polling precinct, church, cult compound, police siege, market, AI data center, clinic queue, classroom, polluted river, port and ferry, pork checkpoint, or government office), renders it at 256×144 and scales it up with hard pixels. A broadcast overlay sits on top: the channel bug, a LIVE or BREAKING tag, the headline chyron, and a "Real-life parallel" card linking the real news report the event is patterned on. Stories involving death or abuse are blurred, with a notice. No real photographs are used; every scene is drawn from blocks, and the overlay says so. To add a scene, add a case in `build()` and a rule in `pickScene()`.
 
 ## How "anyone can visit and see the same world" works
 
