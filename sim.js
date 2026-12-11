@@ -101,6 +101,7 @@ const ISLES = {
   mindanao: [[123.42,8.66],[123.8,8.55],[123.85,8.15],[124.23,8.23],[124.65,8.5],[125.0,9.0],[125.5,9.0],[125.5,9.8],[126.1,9.25],[126.4,8.5],[126.6,7.3],[126.2,6.3],[125.95,7.0],[125.7,7.35],[125.6,6.9],[125.45,6.0],[125.4,5.6],[125.1,6.05],[124.5,6.0],[124.2,6.5],[124.2,7.2],[123.95,7.6],[123.45,7.8],[122.95,7.45],[122.4,7.4],[122.05,6.9],[121.95,7.15],[122.15,7.8],[122.85,8.15]]
 };
 const GROUPS = ['Luzon', 'Visayas', 'Mindanao'];
+const GN = g => g === 1 ? 'the Visayas' : GROUPS[g];
 const DGROUP = [0, 0, 1, 2, 0]; // district → island group (Metro Manila, Luzon, Visayas, Mindanao, Bicol)
 const LAKES = [[121.27, 14.36, 0.15, 0.1], [121.0, 14.03, 0.07, 0.06]]; // Laguna de Bay, Taal Lake (lon, lat, radii)
 const PLAINS = [[120.45, 14.85, 121.25, 15.75], [121.45, 16.4, 121.95, 18.25], [124.3, 6.5, 125.0, 7.4], [125.4, 7.8, 125.85, 9.0], [122.3, 10.55, 122.9, 11.3], [122.8, 9.9, 123.1, 10.9], [124.8, 7.6, 125.4, 8.4], [120.9, 13.8, 121.5, 14.15]];
@@ -1211,7 +1212,7 @@ const LSCHEME = {
   quarry: { n: 'quarry permits', src: 'flood', h: (l, o, a) => [`Quarry operators in ${l.prov} paid ${o} for permits, ex-aide says`, `The former aide says ${a} in "facilitation" went to ${o.startsWith('Governor') ? 'the provincial capitol' : 'city hall'} while riverbanks were stripped of gravel. Residents downstream blame the quarries for worse floods.`] },
   jueteng: { n: 'illegal numbers protection', src: 'jueteng', h: (l, o, a) => [`Jueteng collectors name ${o} as protector in ${o.startsWith('Governor') ? l.prov : l.name}`, `A collector's ledger lists monthly payments totalling ${a} to "the office." Bets are still taken openly in the public market.`] },
   passfee: { n: 'pass-through fees', src: 'eo41', h: (l, o, a) => [`Truckers pay ${a} a year in "pass-through" fees on national roads in ${l.prov}`, `${o}'s ordinance charges every cargo truck that crosses the ${o.startsWith('Governor') ? 'province' : 'city'}, though the roads were built with national funds. Truckers say the cost ends up in the price of vegetables.`] },
-  payroll: { n: 'ghost job orders', src: 'flood', h: (l, o, a) => [`${l.name} city hall payroll swells with "job order" workers before the election`, `COA found ${a} paid to casual workers, many of them campaign volunteers and some who say they never worked a day. ${o} calls them "frontliners."`] },
+  payroll: { n: 'ghost job orders', src: 'flood', h: (l, o, a) => [`${l.name.endsWith(' City') ? l.name : l.name + ' city'} hall payroll swells with "job order" workers before the election`, `COA found ${a} paid to casual workers, many of them campaign volunteers and some who say they never worked a day. ${o} calls them "frontliners."`] },
   relief: { n: 'local relief packs', src: 'yolanda', h: (l, o, a) => [`${l.name} relief packs priced at double, suppliers linked to ${o}'s relatives`, `The city bought ${a} in rice, noodles and canned goods without bidding after the disaster. Two suppliers share an address with the mayor's sister.`] }
 };
 const offName = o => o.first + ' ' + o.fam;
@@ -1282,7 +1283,7 @@ function tradeMonth(S) {
   const used = flow.reduce((a, b) => a + b, 0) / Math.max(1, PAIRS.reduce((a, p) => a + capOf(p), 0) || 1);
   E.smes += (Math.min(1, used) - 0.5) * 0.3 - (T2.rp[1] + T2.rp[2] - 2) * 0.6;
   if (T2.smug > 0) { T2.smug--; E.farm = Math.max(25, E.farm - 0.35); S.treasury -= 0.8; }
-  if (T2.asf) { T2.asf.left--; if (T2.asf.left <= 0) { news(S, 'TRADE', 2, `Pork bans lifted as swine fever recedes in ${GROUPS[T2.asf.g]}`, `Hog raisers who lost their herds are still waiting for the promised indemnity. Pork prices remain above pre-outbreak levels.`, { loc: DCENTER[T2.asf.g === 0 ? 1 : T2.asf.g === 1 ? 2 : 3], src: 'asf' }); T2.asf = null; T2.ban = [false, false, false]; } }
+  if (T2.asf) { T2.asf.left--; if (T2.asf.left <= 0) { news(S, 'TRADE', 2, `Pork bans lifted as swine fever recedes in ${GN(T2.asf.g)}`, `Hog raisers who lost their herds are still waiting for the promised indemnity. Pork prices remain above pre-outbreak levels.`, { loc: DCENTER[T2.asf.g === 0 ? 1 : T2.asf.g === 1 ? 2 : 3], src: 'asf' }); T2.asf = null; T2.ban = [false, false, false]; } }
   for (let g = 0; g < 3; g++) T2.fee[g] = Math.max(0, T2.fee[g] - 0.002);
   tradeEvents(S, popG);
 }
@@ -1292,7 +1293,7 @@ function tradeEvents(S, popG) {
   const hi = [0, 1, 2].reduce((a, g) => T2.rp[g] > T2.rp[a] ? g : a, 0);
   if (S.day - T2.lastGap > 330 && T2.rp[hi] - Math.min(...T2.rp) > 0.12 && ch(S, 0.35)) { T2.lastGap = S.day; const lo = [0, 1, 2].reduce((a, g) => T2.rp[g] < T2.rp[a] ? g : a, 0);
     const short = GOODS.map((g, j) => [g, T2.unmet[hi][j]]).filter(x => x[1] > 0.05).sort((a, b) => b[1] - a[1]).map(x => GLABEL[x[0]]);
-    news(S, 'TRADE', 3, `Rice costs ₱${rice(hi)} a kilo in ${GROUPS[hi]}, ₱${rice(lo)} in ${GROUPS[lo]}`, `Ships cannot carry enough ${short.length ? short.slice(0, 2).join(' and ') : 'cargo'} between the islands. ${T2.fee[hi] > 0.05 ? 'Truckers add the pass-through fees charged by local governments. ' : ''}${T2.cost[hi] > 1.4 ? 'Freight rates are among the highest in the region.' : 'Traders blame port delays.'}`, { loc: DCENTER[hi === 0 ? 1 : hi === 1 ? 2 : 3], src: T2.fee[hi] > 0.05 ? 'eo41' : 'cabotage' }); }
+    news(S, 'TRADE', 3, `Rice costs ₱${rice(hi)} a kilo in ${GN(hi)}, ₱${rice(lo)} in ${GN(lo)}`, `Ships cannot carry enough ${short.length ? short.slice(0, 2).join(' and ') : 'cargo'} between the islands. ${T2.fee[hi] > 0.05 ? 'Truckers add the pass-through fees charged by local governments. ' : ''}${T2.cost[hi] > 1.4 ? 'Freight rates are among the highest in the region.' : 'Traders blame port delays.'}`, { loc: DCENTER[hi === 0 ? 1 : hi === 1 ? 2 : 3], src: T2.fee[hi] > 0.05 ? 'eo41' : 'cabotage' }); }
   // cabotage: domestic shipping costs more than going through a foreign port
   if (!T2.cabo && S.day - T2.lastCabo > 1500 && Math.max(...T2.cost) > 1.35 && ch(S, 0.08)) { T2.lastCabo = S.day;
     news(S, 'TRADE', 3, `Study: shipping a container from Manila to Cagayan de Oro costs more than sending it via Kaohsiung`, `Economists blame the cabotage rule that keeps foreign ships off domestic routes and lets a few local lines set rates. Shipowners say the problem is old ports.`, { loc: locOf(S.lgu.find(l => l.name === 'Cagayan de Oro').pier), src: 'cabotage' });
@@ -1306,10 +1307,10 @@ function tradeEvents(S, popG) {
   if (!T2.asf && ch(S, 0.012)) { const g = pick(S, [0, 0, 1, 2]), l = pick(S, S.lgu.filter(x => groupOf(x.d) === g)); T2.asf = { g, left: ri(S, 8, 22) };
     news(S, 'TRADE', 3, `African swine fever confirmed in ${l.prov} hog farms`, `Quarantine teams are culling pigs within a kilometer of the farms. Backyard raisers say the indemnity does not cover a sow.`, { loc: [l.x, l.z], src: 'asf' });
     for (let o = 0; o < 3; o++) if (o !== g && ch(S, 0.75)) { T2.ban[o] = true; const govs = Object.keys(S.prov).filter(p => groupOf(S.lgu[S.prov[p].seat].d) === o); const pv = pick(S, govs), gv = S.prov[pv].gov;
-      news(S, 'LOCAL', 3, `Governor ${offName(gv)} bans pork from ${GROUPS[g]}; checkpoints at the ${pv} border`, `Trucks and ferries are searched for pork and processed meat. ${ch(S, 0.5) ? 'The national government asked provinces to allow inspected meat; several governors refused, citing local autonomy.' : 'Pork prices rose overnight.'}`, { loc: [S.lgu[S.prov[pv].seat].x, S.lgu[S.prov[pv].seat].z], src: 'asf' }); } }
+      news(S, 'LOCAL', 3, `Governor ${offName(gv)} bans pork from ${GN(g)}; checkpoints at the ${pv} border`, `Trucks and ferries are searched for pork and processed meat. ${ch(S, 0.5) ? 'The national government asked provinces to allow inspected meat; several governors refused, citing local autonomy.' : 'Pork prices rose overnight.'}`, { loc: [S.lgu[S.prov[pv].seat].x, S.lgu[S.prov[pv].seat].z], src: 'asf' }); } }
   // smuggling through ports
   if (!T2.smug && ch(S, 0.006 * (0.5 + S.impunity))) { T2.smug = ri(S, 6, 18); const l = pick(S, S.lgu.filter(x => x.port));
-    news(S, 'TRADE', 3, `Smuggled rice and sugar flood ${GROUPS[groupOf(l.d)]} markets; farmers cannot sell their harvest`, `Containers declared as "construction materials" cleared the ${l.name} port in hours. Farmgate prices for palay fell below production cost.`, { loc: locOf(l.pier), src: 'smuggle' });
+    news(S, 'TRADE', 3, `Smuggled rice and sugar flood ${GN(groupOf(l.d))} markets; farmers cannot sell their harvest`, `Containers declared as "construction materials" cleared the ${l.name} port in hours. Farmgate prices for palay fell below production cost.`, { loc: locOf(l.pier), src: 'smuggle' });
     if (ch(S, 0.5)) news(S, 'INQUIRY', 3, `Senate hearing on agricultural smuggling: customs officials cannot say who imported the rice`, `Senators asked why no smuggler has been jailed under the anti-agricultural smuggling law. A customs collector was reassigned, not charged.`, { loc: locOf(S.civic.hall), src: 'smuggle' }); }
   // a ferry sinks
   const stormy = !!S.storm || S.day % 365 > 170 && S.day % 365 < 300;

@@ -352,7 +352,12 @@ function initWorld() {
     else if (b.v === 1) { const h = 0.55 + hsh(x, z, 2) * 0.3; box(x + 0.14, y, z + 0.14, 0.72, h, 0.72, WALL[b.c % 6], 0.05); box(x + 0.1, y + h, z + 0.1, 0.8, 0.1, 0.8, ROOF[b.c % 5]); win(x + 0.25, y + h * 0.45, z + 0.13, 0.16, 0.16, 0.02); win(x + 0.58, y + h * 0.45, z + 0.13, 0.16, 0.16, 0.02); if (hsh(x, z, 4) > 0.6) box(x + 0.6, y + h + 0.1, z + 0.6, 0.2, 0.25, 0.2, '#3d6fb0'); }
     else { box(x + 0.06, y, z + 0.06, 0.88, 0.05, 0.88, '#5fae4c'); box(x + 0.15, y + 0.05, z + 0.2, 0.7, 0.9, 0.6, '#f6f4ef'); box(x + 0.1, y + 0.95, z + 0.15, 0.8, 0.1, 0.7, '#4a4f57'); win(x + 0.25, y + 0.55, z + 0.19, 0.5, 0.2, 0.02); win(x + 0.25, y + 0.2, z + 0.19, 0.18, 0.2, 0.02); }
   }
+  const floodM = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0x7a6a4a, transparent: true, opacity: 0.78 }), 4000); scene.add(floodM);
+  const nearRiver = new Uint8Array(N * N); for (let i = 0; i < N * N; i++) if (S.T[i] === 2) { const x = i % N, z = (i / N) | 0; for (let a = -3; a <= 3; a++) for (let c = -3; c <= 3; c++) { const X = x + a, Z = z + c; if (X >= 0 && Z >= 0 && X < N && Z < N) nearRiver[Z * N + X] = 1; } }
   function build() {
+    let fn = 0; const fl = S.flood || 0;
+    if (fl > 0.08) for (let i = 0; i < N * N && fn < 4000; i++) { const t2 = S.T[i]; if (t2 === 9 || t2 === 6 || t2 === 10) continue; if (!(S.D[i] === 4 || nearRiver[i]) || (S.D[i] !== 4 && fl < 0.3)) continue; const x = i % N, z = (i / N) | 0; M.compose(V.set(x + 0.5, gy(i) + fl * 0.25, z + 0.5), Q, SC.set(1, fl * 0.5 + 0.02, 1)); floodM.setMatrixAt(fn++, M); }
+    floodM.count = fn; floodM.instanceMatrix.needsUpdate = true;
     n = 0; wn = 0; while (signs.length) { const s = signs.pop(); signGroup.remove(s); s.material.map.dispose(); s.material.dispose(); }
     for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
       const i = z * N + x, t = S.T[i], d = S.D[i]; let y = gy(i);
@@ -438,6 +443,7 @@ function initWorld() {
   const PMAX = 520, bodies = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial(), PMAX), heads = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0x8a5a3c }), PMAX), signs2 = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial(), PMAX);
   scene.add(bodies, heads, signs2);
   const roads = []; for (let i = 0; i < N * N; i++) if (S.T[i] === 1 || S.T[i] === 8 || S.T[i] === 4) roads.push(i);
+  const mroads = roads.filter(i => S.D[i] === 0); let wasProt = false;
   const isRoad = new Set(roads);
   const SHIRT = ['#d4202a', '#2f6fd6', '#f2d06b', '#1f9d55', '#ffffff', '#e8772e', '#7a4f9a', '#333'];
   const walkers = []; for (let k = 0; k < PMAX; k++) { const i = roads[Math.floor(Math.random() * roads.length)]; walkers.push({ x: i % N + 0.5, z: Math.floor(i / N) + 0.5, tx: 0, tz: 0, sp: 0.5 + Math.random() * 0.5, c: SHIRT[k % 8], pz: { x: PZ % N - 1 + Math.random() * 5, z: ((PZ / N) | 0) - 1 + Math.random() * 5 } }); bodies.setColorAt(k, Cc.set(SHIRT[k % 8])); signs2.setColorAt(k, Cc.set(Math.random() < 0.5 ? '#ffffff' : '#d4202a')); }
@@ -453,7 +459,15 @@ function initWorld() {
   // inter-island shipping: each route runs pier to pier through its sea lanes
   const SMAX = 64, hull = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial(), SMAX), deck = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial(), SMAX); scene.add(hull, deck);
   const pierXZ = name => { const l = S.lgu.find(q => q.name === name); return l && l.pier >= 0 ? [l.pier % N + 0.5, ((l.pier / N) | 0) + 0.5] : l ? [l.x + 0.5, l.z + 0.5] : [0, 0]; };
-  const lanes = HP.ROUTES.map(r => { const pts = [pierXZ(r[0])].concat(r[2].map(w => [HP.GX(w[0]), HP.GZ(w[1])]), [pierXZ(r[1])]); const cum = [0]; for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1])); return { pts, cum, len: cum[cum.length - 1], roro: r[3] === 'roro' }; });
+  const wet = i => S.T[i] === 9 || S.T[i] === 10, prev = new Int32Array(N * N);
+  function seaPath(from, to) { // breadth-first search over sea tiles; returns tile centres from 'from' to the reachable sea tile nearest 'to'
+    prev.fill(-2); const s0 = Math.floor(from[1]) * N + Math.floor(from[0]), q = [s0]; prev[s0] = -1; let best = s0, bd = 1e9;
+    for (let h = 0; h < q.length; h++) { const i = q[h], x = i % N, z = (i / N) | 0, dd = Math.hypot(x + 0.5 - to[0], z + 0.5 - to[1]); if (dd < bd) { bd = dd; best = i; if (dd < 0.8) break; }
+      for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) { if (!a && !c) continue; const X = x + a, Z = z + c; if (X < 0 || Z < 0 || X >= N || Z >= N) continue; const j = Z * N + X; if (prev[j] !== -2 || !wet(j)) continue; if (a && c && !wet(z * N + X) && !wet(Z * N + x)) continue; prev[j] = i; q.push(j); } }
+    const out = []; for (let i = best; i !== -1; i = prev[i]) out.push([i % N + 0.5, ((i / N) | 0) + 0.5]); return out.reverse(); }
+  const lanes = HP.ROUTES.map(r => { const way = r[2].map(w => [HP.GX(w[0]), HP.GZ(w[1])]).concat([pierXZ(r[1])]); let pts = [pierXZ(r[0])];
+    for (const w of way) { const seg = seaPath(pts[pts.length - 1], w); pts = pts.concat(seg.slice(1)); }
+    pts = pts.filter((p2, k) => k === 0 || k === pts.length - 1 || k % 2 === 0); if (pts.length < 2) pts.push([pts[0][0] + 0.6, pts[0][1]]); const cum = [0]; for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1])); const dst = pierXZ(r[1]), e2 = pts[pts.length - 1]; return { pts, cum, len: Math.max(0.5, cum[cum.length - 1]), roro: r[3] === 'roro', ok: Math.hypot(e2[0] - dst[0], e2[1] - dst[1]) < 3 }; });
   function along(L, u) { const d = u * L.len; let k = 1; while (k < L.cum.length - 1 && L.cum[k] < d) k++; const a = L.pts[k - 1], b = L.pts[k], s2 = (d - L.cum[k - 1]) / Math.max(1e-6, L.cum[k] - L.cum[k - 1]); return [a[0] + (b[0] - a[0]) * s2, a[1] + (b[1] - a[1]) * s2, Math.atan2(b[1] - a[1], b[0] - a[0])]; }
   const UP = new THREE.Vector3(0, 1, 0), OFF = new THREE.Vector3();
   // labels: the three island groups, and towns when the camera comes close
@@ -463,16 +477,16 @@ function initWorld() {
   let lx0 = N, lx1 = 0, lz0 = N, lz1 = 0; for (let i = 0; i < N * N; i++) if (S.T[i] !== 9) { const x = i % N, z = (i / N) | 0; lx0 = Math.min(lx0, x); lx1 = Math.max(lx1, x); lz0 = Math.min(lz0, z); lz1 = Math.max(lz1, z); }
   const MX = (lx0 + lx1 + 1) / 2, MZ = (lz0 + lz1 + 1) / 2 + 5, SPANX = (lx1 - lx0 + 1) / 2 + 3, SPANZ = (lz1 - lz0 + 1) * 0.33 + 3;
   const TOUR = S.lgu.map((l, k) => k).sort((a, b) => ((a * 17) % 45) - ((b * 17) % 45));
-  let ver = -1, season = null, last = performance.now(), ang = Math.PI / 2, cx = MX, cz = MZ, zoom = 1, tourL = -1;
+  let aspect = 1.5, ver = -1, season = null, last = performance.now(), ang = Math.PI / 2, cx = MX, cz = MZ, zoom = 1, tourL = -1;
   const SKY = [[0, '#0b1530'], [5, '#1b2a55'], [6, '#f2a56b'], [8, '#87c3e8'], [16, '#87c3e8'], [18, '#f08a5d'], [19.5, '#2a2f5e'], [24, '#0b1530']];
   function sky(h) { for (let k = 0; k < SKY.length - 1; k++) if (h >= SKY[k][0] && h <= SKY[k + 1][0]) { const t = (h - SKY[k][0]) / (SKY[k + 1][0] - SKY[k][0]); return new THREE.Color(SKY[k][1]).lerp(new THREE.Color(SKY[k + 1][1]), t); } return new THREE.Color('#87c3e8'); }
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function resize() { const w = cv.clientWidth, h = cv.clientHeight; renderer.setSize(w, h, false); const a = w / h, f = Math.max(SPANZ, SPANX / a) / zoom; cam.left = -f * a; cam.right = f * a; cam.top = f; cam.bottom = -f; cam.updateProjectionMatrix(); }
+  function resize() { const w = cv.clientWidth, h = cv.clientHeight; renderer.setSize(w, h, false); const a = w / h, f = Math.max(SPANZ, SPANX / a) * (a < 1 ? 1.1 : 1) / zoom; aspect = a; cam.left = -f * a; cam.right = f * a; cam.top = f; cam.bottom = -f; cam.updateProjectionMatrix(); }
   const ro = new ResizeObserver(resize); ro.observe(cv);
   const P = new THREE.Vector3();
   function frame(t) {
     const dt = Math.min(0.1, (t - last) / 1000); last = t;
-    const sea2 = ((S.day % 365) > 250 && (S.day % 365) < 300) + '|' + (S.ash > 0) + (S.drought > 0); if (S.mapVer !== ver || sea2 !== season) { ver = S.mapVer; season = sea2; build(); }
+    const sea2 = ((S.day % 365) > 250 && (S.day % 365) < 300) + '|' + (S.ash > 0) + (S.drought > 0) + '|' + Math.round((S.flood || 0) * 8); if (S.mapVer !== ver || sea2 !== season) { ver = S.mapVer; season = sea2; build(); }
     const hr = now.frac, day = hr > 6 && hr < 18.5;
     const sk = S.storm ? sky(hr).lerp(new THREE.Color('#5d6670'), 0.6) : S.ash > 0 ? sky(hr).lerp(new THREE.Color('#8f8a82'), 0.45) : sky(hr); scene.background = sk; $('world').style.background = '#' + sk.getHexString();
     const el = Math.max(0.05, Math.sin((hr - 6) / 12 * Math.PI));
@@ -480,14 +494,14 @@ function initWorld() {
     sun.intensity = day ? 0.35 + el * 0.6 * (S.storm ? 0.4 : 1) : 0.16; hemi.intensity = day ? 0.55 : 0.45;
     hemi.color.set(day ? 0xdfefff : 0x6a7ab9);
     winMat.color.set(day ? 0x3a4a5a : (S.ec.outDays ? 0x1a1f26 : 0xffd56b));
-    water.material.color.set(day ? (S.storm || S.flood > 0.1 ? 0x7a6a4a : 0x3a8fd6) : 0x1d3a66);
-    water.position.y += ((-0.35 + S.flood * 0.95 + (S.storm ? 0.08 : 0)) - water.position.y) * Math.min(1, dt * 0.6);
+    water.material.color.set(day ? (S.storm ? 0x4f7896 : 0x2f86c8) : 0x1d3a66);
+    water.position.y = -0.35 + (S.storm && !reduce ? Math.sin(t / 700) * 0.04 : 0);
     rain.visible = !!S.storm; if (S.storm) { for (let k = 0; k < RAIN; k++) { rp[k * 3 + 1] -= dt * 18; if (rp[k * 3 + 1] < -0.3) rp[k * 3 + 1] = 14; } rg.attributes.position.needsUpdate = true; }
     plume.visible = S.ash > 0; if (S.ash > 0) plume.children.forEach(m => { const k = m.userData.k, ph = ((t / 2600 + k / 14) % 1); m.position.set(VX + Math.sin(k * 2.1) * ph * 1.2 + ph * 3, 1.2 + ph * 7, VZ - ph * 2); const sc = 0.4 + ph * 1.8; m.scale.set(sc, sc, sc); });
     clouds.children.forEach((c, k) => { c.position.x += dt * (0.3 + k * 0.05); if (c.position.x > N + 8) c.position.x = -8; c.visible = !!S.storm || k < 4; });
     // camera: north stays up; it sways gently, tours a town every 40 seconds, and breaking stories pull focus
     if (!reduce) ang = Math.PI / 2 + Math.sin(t / 21000) * 0.28;
-    let tx = MX, tz = MZ, tzm = 1; tourL = -1;
+    let tx = MX, tz = MZ + (aspect < 1 ? 5 : 0), tzm = 1; tourL = -1;
     if (focus && t < focus.until) { tx = focus.x; tz = focus.z; tzm = 3.2; } else { focus = null; const ph = (t / 1000) % 40; if (!reduce && ph > 26) { const L = S.lgu[TOUR[Math.floor(t / 40000) % TOUR.length]]; tourL = L.id; tx = L.x + 0.5; tz = L.z + 0.5; tzm = 3; } }
     cx += (tx - cx) * Math.min(1, dt * 1.5); cz += (tz - cz) * Math.min(1, dt * 1.5);
     if (Math.abs(zoom - tzm) > 0.002) { zoom += (tzm - zoom) * Math.min(1, dt * 1.5); resize(); }
@@ -496,6 +510,9 @@ function initWorld() {
     const share = S.protest.share, prot = S.protest.lvl ? Math.min(PMAX - 40, Math.round(share * 900) + 30) : 0;
     const walk = Math.round(Math.min(220, S.cit.length * 0.45) * (day ? 1 : hr > 19 && hr < 22 ? 0.4 : 0.1) * (S.lockdown ? 0.2 : 1));
     const total = Math.min(PMAX, prot + walk);
+    if (prot && !wasProt) for (let k = 0; k < prot; k++) { const w = walkers[k], i = mroads[Math.floor(Math.random() * mroads.length)]; w.x = w.tx = i % N + 0.5; w.z = w.tz = Math.floor(i / N) + 0.5; }
+    if (!prot && wasProt) for (let k = 0; k < PMAX; k++) { const w = walkers[k], i = roads[Math.floor(Math.random() * roads.length)]; w.x = w.tx = i % N + 0.5; w.z = w.tz = Math.floor(i / N) + 0.5; }
+    wasProt = !!prot;
     for (let k = 0; k < total; k++) {
       const w = walkers[k]; let x, z, bob = 0;
       if (k < prot) { w.x += (w.pz.x - w.x) * dt * 0.8; w.z += (w.pz.z - w.z) * dt * 0.8; x = w.x; z = w.z; bob = Math.abs(Math.sin(t / 300 + k)) * 0.06; }
@@ -510,7 +527,7 @@ function initWorld() {
     if (bodies.instanceColor) bodies.instanceColor.needsUpdate = true; if (signs2.instanceColor) signs2.instanceColor.needsUpdate = true;
     // ships: fewer when trade dries up; all in port while a typhoon is near
     let sn = 0; const vol = (S.trade && S.trade.vol) || [];
-    lanes.forEach((L, r) => { const v = vol[r] || 0, c = v <= 0 ? 0 : Math.min(4, Math.max(1, Math.round(v))); for (let j = 0; j < c && sn < SMAX; j++) {
+    lanes.forEach((L, r) => { const v = L.ok ? vol[r] || 0 : 0, c = v <= 0 ? 0 : Math.min(4, Math.max(1, Math.round(v))); for (let j = 0; j < c && sn < SMAX; j++) {
       let px, pz, hd; if (S.storm) { const a = L.pts[j % 2 ? L.pts.length - 1 : 0]; px = a[0] + (j >> 1) * 0.5; pz = a[1] + 0.4; hd = 0; }
       else { let u = ((reduce ? 0 : t / 1000) * 0.45 / L.len + j / c + r * 0.13) % 2; const back = u > 1; if (back) u = 2 - u; [px, pz, hd] = along(L, u); if (back) hd += Math.PI; }
       Q.setFromAxisAngle(UP, -hd);
@@ -522,13 +539,13 @@ function initWorld() {
     // overlays
     const W = cv.clientWidth, H = cv.clientHeight;
     gl.forEach((l, k) => { P.set(HP.GX(GL[k][1]), 1, HP.GZ(GL[k][2])).project(cam); l.style.left = (P.x * 0.5 + 0.5) * W + 'px'; l.style.top = (-P.y * 0.5 + 0.5) * H + 'px'; l.style.opacity = zoom > 1.6 ? 0 : focus ? 0.35 : 1; });
-    ll.forEach((l, k) => { const L = S.lgu[k], show = tourL >= 0 ? k === tourL && zoom > 1.8 : zoom > 1.8 || (zoom < 1.2 && L.r >= 4); if (!show) { l.style.display = 'none'; return; } P.set(L.x + 0.5, 1.6, L.z + 0.5).project(cam); const X = (P.x * 0.5 + 0.5) * W, Y = (-P.y * 0.5 + 0.5) * H; if (X < 0 || Y < 0 || X > W || Y > H) { l.style.display = 'none'; return; } l.style.display = 'block'; l.style.left = X + 'px'; l.style.top = Y + 'px';
+    ll.forEach((l, k) => { const L = S.lgu[k], show = tourL >= 0 ? k === tourL && zoom > 1.8 : focus ? zoom > 1.8 && L.r >= 3 : zoom < 1.2 && L.r >= 4; if (!show) { l.style.display = 'none'; return; } P.set(L.x + 0.5, 1.6, L.z + 0.5).project(cam); const X = (P.x * 0.5 + 0.5) * W, Y = (-P.y * 0.5 + 0.5) * H; if (X < 0 || Y < 0 || X > W || Y > H) { l.style.display = 'none'; return; } l.style.display = 'block'; l.style.left = X + 'px'; l.style.top = Y + 'px';
       const txt = k === tourL ? `${L.name} · Mayor ${L.mayor.first} ${L.mayor.fam}` : L.name; if (l.textContent !== txt) l.textContent = txt; l.classList.toggle('tour', k === tourL); });
     const pin = $('pin'); if (focus) { P.set(focus.x, 1.2, focus.z).project(cam); pin.style.display = 'block'; pin.style.left = (P.x * 0.5 + 0.5) * W + 'px'; pin.style.top = (-P.y * 0.5 + 0.5) * H + 'px'; } else pin.style.display = 'none';
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
-  return { build };
+  window.HP_LANES = lanes; return { build };
 }
 
 /* ---------------- Clock loop ---------------- */
